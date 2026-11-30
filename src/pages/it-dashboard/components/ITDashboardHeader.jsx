@@ -111,7 +111,7 @@ const ITDashboardHeader = ({
 
   return (
     <header className={`sticky top-0 z-40 border-b ${uiTheme.headerShell}`}>
-      <div className="app-safe-top mx-auto max-w-[1440px] px-3 sm:px-6">
+      <div className="app-safe-top w-full min-w-0 px-3 sm:px-6">
         <div className="relative z-20 sm:hidden">
           <div className="flex items-center gap-2 py-3">
             <button

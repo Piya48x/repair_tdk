@@ -28,6 +28,7 @@ const COPY = {
       gatepassCompanies: "Company Summary",
       executive: "Executive IT Command Center",
       assets: "สถานะและความพร้อมของทรัพย์สิน",
+      employeeAssets: "ภาพรวมพนักงานและอุปกรณ์ IT",
       notebook: "อนุมัติยืม Notebook",
       it: "รายงานการปฏิบัติงาน IT",
     },
@@ -52,6 +53,7 @@ const COPY = {
       gatepassCompanies: "Company Summary",
       executive: "Executive IT Command Center",
       assets: "Asset Status & Readiness",
+      employeeAssets: "Employee & IT Asset Overview",
       notebook: "Notebook Approvals",
       it: "IT Operations Report",
     },
@@ -76,6 +78,7 @@ const COPY = {
       gatepassCompanies: "Company Summary",
       executive: "Executive IT Command Center",
       assets: "자산 상태 및 준비도",
+      employeeAssets: "직원 및 IT 자산 현황",
       notebook: "노트북 승인",
       it: "IT 운영 보고서",
     },
@@ -158,6 +161,7 @@ export default function ReportsTopbar({
     if (location.pathname === "/reports/gatepass/company-summary") return tt("pages.gatepassCompanies");
     if (location.pathname === "/reports/gatepass") return tt("pages.gatepass");
     if (location.pathname === "/reports/executive/assets-overview") return tt("pages.assets");
+    if (location.pathname === "/reports/executive/employee-assets") return tt("pages.employeeAssets");
     if (location.pathname === "/reports/executive/notebook-approvals") return tt("pages.notebook");
     if (location.pathname === "/reports/executive") return tt("pages.executive");
     if (location.pathname === "/reports/it") return tt("pages.it");

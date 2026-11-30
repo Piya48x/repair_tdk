@@ -529,6 +529,86 @@
   .asset-management-workspace.is-dark .text-violet-700 {
     color: #c4b5fd !important;
   }
+
+  /* IT Asset Operations design system
+     Shared visual language for Asset Management, Employee Directory,
+     QR Center and Stock Audit. */
+  .asset-operations-page {
+    --asset-ops-primary: #2b59b0;
+    --asset-ops-primary-hover: #244a95;
+    --asset-ops-border: #dbe4f0;
+    --asset-ops-surface: #ffffff;
+    --asset-ops-surface-soft: #f7faff;
+    --asset-ops-muted: #64748b;
+    min-width: 0;
+    color-scheme: light;
+  }
+
+  .asset-operations-page.is-dark {
+    --asset-ops-border: #334155;
+    --asset-ops-surface: #0f172a;
+    --asset-ops-surface-soft: #162136;
+    --asset-ops-muted: #94a3b8;
+    color-scheme: dark;
+  }
+
+  .asset-operations-page > section,
+  .asset-operations-page > div > section {
+    border-color: var(--asset-ops-border);
+  }
+
+  .asset-operations-page > section:first-child,
+  .asset-management-workspace.asset-operations-page > div > section:first-of-type {
+    border-color: color-mix(in srgb, var(--asset-ops-primary) 24%, var(--asset-ops-border));
+    background:
+      radial-gradient(circle at 92% 0%, rgba(43, 89, 176, 0.12), transparent 31%),
+      linear-gradient(135deg, var(--asset-ops-surface) 0%, var(--asset-ops-surface-soft) 100%);
+    box-shadow: 0 18px 45px -38px rgba(15, 23, 42, 0.55);
+  }
+
+  .asset-operations-page > section:not(:first-child),
+  .asset-operations-page > section.grid > div,
+  .asset-operations-page > div > section:not(:first-of-type) {
+    box-shadow: 0 12px 30px -28px rgba(15, 23, 42, 0.42);
+  }
+
+  .asset-operations-page :where(input, select, textarea) {
+    transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+  }
+
+  .asset-operations-page :where(button, a) {
+    transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+  }
+
+  .asset-operations-page button:not(:disabled):active {
+    transform: translateY(1px);
+  }
+
+  /* QR Center previously used violet as its page identity. The Operations
+     family uses TDK blue for navigation/actions; violet remains semantic only. */
+  .asset-operations-page .bg-violet-600 {
+    background-color: var(--asset-ops-primary) !important;
+  }
+
+  .asset-operations-page .hover\:bg-violet-700:hover {
+    background-color: var(--asset-ops-primary-hover) !important;
+  }
+
+  .asset-operations-page .focus\:border-violet-500:focus {
+    border-color: var(--asset-ops-primary) !important;
+  }
+
+  .asset-operations-page.is-dark > section:first-child,
+  .asset-management-workspace.asset-operations-page.is-dark > div > section:first-of-type {
+    background:
+      radial-gradient(circle at 92% 0%, rgba(59, 130, 246, 0.16), transparent 31%),
+      linear-gradient(135deg, #0f172a 0%, #162136 100%);
+  }
+
+  .asset-management-workspace.asset-operations-page > div > section:first-of-type > div:first-child {
+    border-color: var(--asset-ops-border);
+    background: transparent;
+  }
 }
 
 @media (max-width: 640px) {

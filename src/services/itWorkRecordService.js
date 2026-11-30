@@ -1,7 +1,6 @@
 import { supabase } from "../lib/supabaseClient";
 import {
   deleteITWorkEvidenceFiles as deleteITWorkEvidenceFilesFromR2,
-  isTicketHistoryStorageEnabled,
   uploadITWorkEvidenceFile,
 } from "./ticketHistoryStorageService";
 
@@ -103,61 +102,29 @@ export async function uploadITWorkEvidenceFiles(files, createdBy, recordKey = ""
   const safeFiles = Array.isArray(files) ? files.filter(Boolean) : [];
   if (safeFiles.length === 0) return [];
 
-  const safeUserId = sanitizePathSegment(createdBy || "unknown");
-  const uploadedPaths = [];
   const uploadedObjectKeys = [];
   const uploadedImages = [];
   const safeRecordKey = sanitizePathSegment(recordKey || crypto.randomUUID());
 
   try {
-    for (const [index, file] of safeFiles.entries()) {
-      if (isTicketHistoryStorageEnabled()) {
-        try {
-          const result = await uploadITWorkEvidenceFile({
-            recordKey: safeRecordKey,
-            file,
-          });
-          uploadedObjectKeys.push(result.objectKey);
-          uploadedImages.push({
-            url: result.permanentUrl,
-            name: normalizeText(file?.name || result.fileName) || null,
-            mimeType: normalizeText(file?.type || result.mimeType) || null,
-            size: Number(file?.size || result.size || 0) || null,
-            objectKey: result.objectKey,
-            storage: "r2",
-          });
-          continue;
-        } catch (workerUploadError) {
-          console.warn("R2 IT work evidence upload failed; using Supabase Storage fallback:", workerUploadError);
-        }
-      }
-
-      const safeName = sanitizePathSegment(file?.name || `evidence_${Date.now()}.jpg`);
-      const filePath = `records/${safeUserId}/${Date.now()}_${index}_${safeName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from(IT_WORK_EVIDENCE_BUCKET)
-        .upload(filePath, file, {
-          upsert: false,
-          contentType: file?.type || "image/jpeg",
-        });
-
-      if (uploadError) throw uploadError;
-
-      const { data } = supabase.storage.from(IT_WORK_EVIDENCE_BUCKET).getPublicUrl(filePath);
-      uploadedPaths.push(filePath);
+    for (const file of safeFiles) {
+      const result = await uploadITWorkEvidenceFile({
+        recordKey: safeRecordKey,
+        file,
+      });
+      uploadedObjectKeys.push(result.objectKey);
       uploadedImages.push({
-        url: data?.publicUrl || "",
-        name: normalizeText(file?.name) || null,
-        mimeType: normalizeText(file?.type) || null,
-        size: Number(file?.size || 0) || null,
-        storage: "supabase",
+        url: result.permanentUrl,
+        name: normalizeText(file?.name || result.fileName) || null,
+        mimeType: normalizeText(file?.type || result.mimeType) || null,
+        size: Number(file?.size || result.size || 0) || null,
+        objectKey: result.objectKey,
+        storage: "r2",
       });
     }
 
     return uploadedImages;
   } catch (error) {
-    await cleanupUploadedPaths(uploadedPaths);
     if (uploadedObjectKeys.length > 0) {
       try {
         await deleteITWorkEvidenceFilesFromR2(uploadedObjectKeys);
@@ -195,7 +162,7 @@ export async function removeITWorkEvidenceFiles(images) {
     .map((item) => getStorageObjectPath(item.url, IT_WORK_EVIDENCE_BUCKET))
     .filter(Boolean);
 
-  if (objectKeys.length > 0 && isTicketHistoryStorageEnabled()) {
+  if (objectKeys.length > 0) {
     await deleteITWorkEvidenceFilesFromR2(objectKeys);
   }
 

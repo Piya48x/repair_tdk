@@ -78,13 +78,11 @@ export async function archiveTicketHistory({ ticketId, record }) {
 }
 
 export async function uploadITWorkEvidenceFile({ recordKey, file }) {
-  const formData = new FormData();
-  formData.append("recordKey", String(recordKey || "draft"));
-  formData.append("file", file);
-
-  const result = await workerRequest("/it-work/upload", {
-    method: "POST",
-    body: formData,
+  const result = await uploadR2File({
+    scope: R2_FILE_SCOPES.IT_WORK_RECORDS,
+    recordKey,
+    kind: "evidence",
+    file,
   });
 
   if (!result.permanentUrl || !result.objectKey) {
@@ -103,14 +101,25 @@ export async function deleteITWorkEvidenceFiles(objectKeys = []) {
 
   if (normalizedKeys.length === 0) return { deleted: 0 };
 
-  return workerRequest("/it-work/files", {
-    method: "DELETE",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ objectKeys: normalizedKeys }),
-  });
+  return deleteR2Files(normalizedKeys);
 }
 
-const MANAGED_R2_PREFIXES = ["stock-files/", "it-assets/", "asset-audits/", "asset-moves/"];
+export const R2_FILE_SCOPES = Object.freeze({
+  CHAT_FILES: "chat-files",
+  NOTE_ATTACHMENTS: "note-attachments",
+  NOTEBOOK_PROOFS: "notebook-proofs",
+  PICKUP_EQUIPMENT: "pickup-equipment",
+  ID_CARDS: "id-cards",
+  PROFILE_AVATARS: "profile-avatars",
+  EMPLOYEE_PHOTOS: "employee-photos",
+  STOCK_FILES: "stock-files",
+  IT_ASSETS: "it-assets",
+  ASSET_AUDITS: "asset-audits",
+  ASSET_MOVES: "asset-moves",
+  IT_WORK_RECORDS: "it-work-records",
+});
+
+const MANAGED_R2_PREFIXES = Object.values(R2_FILE_SCOPES).map((scope) => `${scope}/`);
 
 export function isManagedR2ObjectKey(value) {
   const key = String(value || "").trim();
@@ -127,24 +136,32 @@ export function getR2ObjectKeyFromUrl(value) {
 }
 
 export async function uploadManagedR2File({ scope, recordKey, kind = "general", file }) {
+  return uploadR2File({ scope, recordKey, kind, file });
+}
+
+export async function uploadR2File({ scope, recordKey, kind = "general", file }) {
   const formData = new FormData();
   formData.append("scope", String(scope || ""));
   formData.append("recordKey", String(recordKey || "draft"));
   formData.append("kind", String(kind || "general"));
   formData.append("file", file);
 
-  const result = await workerRequest("/managed/upload", {
+  const result = await workerRequest("/files/upload", {
     method: "POST",
     body: formData,
   });
 
   if (!result.permanentUrl || !result.objectKey) {
-    throw new Error("Worker เวอร์ชันนี้ยังไม่รองรับ Managed R2 upload กรุณา Deploy worker.js เวอร์ชันล่าสุด");
+    throw new Error("Worker เวอร์ชันนี้ยังไม่รองรับ R2 file upload กรุณา Deploy worker.js เวอร์ชันล่าสุด");
   }
   return result;
 }
 
 export async function deleteManagedR2Files(objectKeys = []) {
+  return deleteR2Files(objectKeys);
+}
+
+export async function deleteR2Files(objectKeys = []) {
   const normalizedKeys = [...new Set(
     (Array.isArray(objectKeys) ? objectKeys : [])
       .map((value) => String(value || "").trim())
@@ -152,7 +169,7 @@ export async function deleteManagedR2Files(objectKeys = []) {
   )];
 
   if (normalizedKeys.length === 0) return { deleted: 0 };
-  return workerRequest("/managed/files", {
+  return workerRequest("/files", {
     method: "DELETE",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ objectKeys: normalizedKeys }),

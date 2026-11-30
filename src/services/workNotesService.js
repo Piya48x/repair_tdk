@@ -3,6 +3,12 @@ import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
 import { format } from "date-fns";
 import { supabase } from "../lib/supabaseClient";
+import {
+  deleteR2Files,
+  isManagedR2ObjectKey,
+  R2_FILE_SCOPES,
+  uploadR2File,
+} from "./ticketHistoryStorageService";
 
 export const WORK_NOTE_ATTACHMENT_BUCKET = "note-attachments";
 
@@ -495,7 +501,10 @@ async function compressAttachment(file) {
 async function cleanupUploadedPaths(paths) {
   if (!Array.isArray(paths) || paths.length === 0) return;
   try {
-    await supabase.storage.from(WORK_NOTE_ATTACHMENT_BUCKET).remove(paths);
+    const r2Paths = paths.filter(isManagedR2ObjectKey);
+    const legacyPaths = paths.filter((path) => !isManagedR2ObjectKey(path));
+    if (r2Paths.length) await deleteR2Files(r2Paths);
+    if (legacyPaths.length) await supabase.storage.from(WORK_NOTE_ATTACHMENT_BUCKET).remove(legacyPaths);
   } catch (error) {
     console.warn("Cleanup work note attachment error:", error);
   }
@@ -511,27 +520,19 @@ export async function uploadWorkNoteAttachments({ noteId, userId, files = [] }) 
   try {
     for (const [index, originalFile] of safeFiles.entries()) {
       const file = await compressAttachment(originalFile);
-      const safeUserId = sanitizePathSegment(userId || "unknown");
-      const safeName = sanitizePathSegment(file?.name || `attachment_${Date.now()}`);
-      const filePath = `notes/${safeUserId}/${noteId}/${Date.now()}_${index}_${safeName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from(WORK_NOTE_ATTACHMENT_BUCKET)
-        .upload(filePath, file, {
-          upsert: false,
-          contentType: file?.type || "application/octet-stream",
-        });
-
-      if (uploadError) throw uploadError;
-
-      const { data } = supabase.storage.from(WORK_NOTE_ATTACHMENT_BUCKET).getPublicUrl(filePath);
-      uploadedPaths.push(filePath);
+      const result = await uploadR2File({
+        scope: R2_FILE_SCOPES.NOTE_ATTACHMENTS,
+        recordKey: noteId,
+        kind: `attachment-${index}`,
+        file,
+      });
+      uploadedPaths.push(result.objectKey);
       attachmentRows.push({
         note_id: noteId,
         user_id: userId,
         file_name: normalizeText(file?.name) || "attachment",
-        file_path: filePath,
-        file_url: normalizeText(data?.publicUrl),
+        file_path: result.objectKey,
+        file_url: normalizeText(result.permanentUrl),
         mime_type: normalizeText(file?.type),
         file_size: Number(file?.size || 0) || 0,
       });

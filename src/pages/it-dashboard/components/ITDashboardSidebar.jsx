@@ -12,6 +12,7 @@ import {
   KeyRound,
   Laptop,
   Package,
+  MapPin,
   PanelLeftClose,
   PanelLeftOpen,
   QrCode,
@@ -19,6 +20,8 @@ import {
   ShieldCheck,
   Ticket,
   Truck,
+  UserRound,
+  UsersRound,
   X as XIcon,
 } from "lucide-react";
 import { useScopedI18n } from "../../../i18n/useScopedI18n";
@@ -53,7 +56,12 @@ const SIDEBAR_TRANSLATIONS = {
       active: "กำลังทำ",
       history: "ประวัติ",
       assetManagementGroup: "IT Asset Operations",
-      assetManagement: "Asset Management / จัดการทรัพย์สิน",
+      assetManagement: "IT Asset Management / จัดการสินทรัพย์",
+      assetAssignedEmployee: "พนักงานประจำ",
+      assetShared: "ใช้ร่วมกัน",
+      assetLocation: "ประจำสถานที่",
+      assetStock: "Stock / สำรอง",
+      employeeAssetDirectory: "พนักงานและอุปกรณ์ IT",
       assetQrCenter: "Asset QR Center / สร้างและสแกน",
       assetStockAudit: "Stock Audit / ตรวจ PC & Monitor",
       calendar: "ปฏิทิน",
@@ -93,6 +101,11 @@ const SIDEBAR_TRANSLATIONS = {
       history: "History",
       assetManagementGroup: "IT assets",
       assetManagement: "Asset management",
+      assetAssignedEmployee: "Assigned employee",
+      assetShared: "Shared",
+      assetLocation: "Fixed location",
+      assetStock: "Stock / spare",
+      employeeAssetDirectory: "Employee asset directory",
       assetQrCenter: "Create & scan Asset QR",
       assetStockAudit: "PC / Monitor stock audit",
       calendar: "Calendar",
@@ -132,6 +145,11 @@ const SIDEBAR_TRANSLATIONS = {
       history: "이력",
       assetManagementGroup: "IT 자산",
       assetManagement: "자산 관리",
+      assetAssignedEmployee: "직원 전용",
+      assetShared: "공용",
+      assetLocation: "고정 위치",
+      assetStock: "재고 / 예비",
+      employeeAssetDirectory: "직원 및 IT 장비",
       assetQrCenter: "Asset QR 생성 및 스캔",
       assetStockAudit: "PC / Monitor 재고 실사",
       calendar: "캘린더",
@@ -154,6 +172,7 @@ const STOCK_SECTION_PAGE_IDS = [
 
 const ASSET_SECTION_PAGE_IDS = [
   DASHBOARD_PAGE_IDS.ASSET_MANAGEMENT,
+  DASHBOARD_PAGE_IDS.EMPLOYEE_ASSET_DIRECTORY,
   DASHBOARD_PAGE_IDS.ASSET_QR_CENTER,
   DASHBOARD_PAGE_IDS.ASSET_STOCK_AUDIT,
 ];
@@ -242,23 +261,27 @@ function NavButton({
   );
 }
 
-function SubMenu({ open, items, isActive, onSelect, isDarkTheme = false }) {
+function SubMenu({ open, items, isActive, onSelect, isDarkTheme = false, expandedItemId = "", onToggleItem, isChildActive, onSelectChild }) {
   return (
-    <div className={`overflow-hidden pl-5 transition-all duration-300 ease-out ${open ? "mt-1 max-h-52 opacity-100" : "max-h-0 opacity-0"}`}>
+    <div className={`overflow-hidden pl-5 transition-all duration-300 ease-out ${open ? "mt-1 max-h-[38rem] opacity-100" : "max-h-0 opacity-0"}`}>
       <ul className={`space-y-1 border-l pl-2.5 ${isDarkTheme ? "border-slate-700" : "border-[#d8e4f8]"}`}>
         {items.map((item) => {
           const Icon = item.icon;
           const active = isActive(item);
+          const hasChildren = Array.isArray(item.children) && item.children.length > 0;
+          const childOpen = expandedItemId === item.id;
 
           return (
             <li key={item.id}>
               <button
                 type="button"
-                onClick={() => onSelect(item)}
+                onClick={() => hasChildren ? onToggleItem?.(item) : onSelect(item)}
+                aria-expanded={hasChildren ? childOpen : undefined}
                 className={`group flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-sm font-semibold transition-all duration-200 ${active ? isDarkTheme ? "bg-[#2b59b0] text-white" : "bg-[#2b59b0] text-white" : isDarkTheme ? "text-slate-400 hover:bg-[#162136] hover:text-[#9bbcff]" : "text-slate-600 hover:bg-[#f4f8ff] hover:text-[#2b59b0]"}`}
               >
                 <Icon size={14} strokeWidth={2.25} className={active ? "text-white" : isDarkTheme ? "text-slate-500 group-hover:text-[#9bbcff]" : "text-slate-400 group-hover:text-[#2b59b0]"} />
                 <span className="min-w-0 flex-1 leading-5">{item.label}</span>
+                {hasChildren ? <ChevronDown size={13} className={`shrink-0 transition-transform ${childOpen ? "rotate-180" : ""}`} /> : null}
                 {item.count != null ? (
                   <span
                     className={`inline-flex min-w-7 shrink-0 items-center justify-center rounded-md px-1.5 py-0.5 text-[11px] font-black ${
@@ -273,6 +296,28 @@ function SubMenu({ open, items, isActive, onSelect, isDarkTheme = false }) {
                   </span>
                 ) : null}
               </button>
+              {hasChildren ? (
+                <div className={`overflow-hidden transition-all duration-300 ${childOpen ? "mt-1 max-h-64 opacity-100" : "max-h-0 opacity-0"}`}>
+                  <ul className={`ml-3 space-y-1 border-l pl-2 ${isDarkTheme ? "border-slate-700" : "border-blue-100"}`}>
+                    {item.children.map((child) => {
+                      const ChildIcon = child.icon;
+                      const childActive = isChildActive?.(child) || false;
+                      return (
+                        <li key={child.id}>
+                          <button
+                            type="button"
+                            onClick={() => onSelectChild?.(child)}
+                            className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-semibold transition ${childActive ? isDarkTheme ? "bg-blue-500/15 text-blue-200 ring-1 ring-blue-400/30" : "bg-blue-50 text-blue-700 ring-1 ring-blue-200" : isDarkTheme ? "text-slate-400 hover:bg-slate-800 hover:text-blue-300" : "text-slate-500 hover:bg-blue-50 hover:text-blue-700"}`}
+                          >
+                            <ChildIcon size={13} />
+                            <span className="min-w-0 flex-1">{child.label}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : null}
             </li>
           );
         })}
@@ -289,6 +334,7 @@ const ITDashboardSidebar = ({
   theme = "light",
   currentPage,
   onNavigatePage,
+  assetAssignmentFilter = "all",
   stockManagementSection = "issue",
   onNavigateStockSection,
   notificationCount = 0,
@@ -330,6 +376,9 @@ const ITDashboardSidebar = ({
   const [assetMenuExpanded, setAssetMenuExpanded] = useState(
     ASSET_SECTION_PAGE_IDS.includes(currentPage),
   );
+  const [assetManagementMenuExpanded, setAssetManagementMenuExpanded] = useState(
+    currentPage === DASHBOARD_PAGE_IDS.ASSET_MANAGEMENT,
+  );
   const [workLogMenuExpanded, setWorkLogMenuExpanded] = useState(
     WORK_LOG_SECTION_PAGE_IDS.includes(currentPage),
   );
@@ -349,11 +398,19 @@ const ITDashboardSidebar = ({
     { id: "history", pageId: DASHBOARD_PAGE_IDS.STOCK_HISTORY, label: tt("nav.stockHistory"), icon: History },
   ], [tt]);
 
+  const assetAssignmentSubItems = useMemo(() => [
+    { id: "employee", assignmentType: "employee", label: tt("nav.assetAssignedEmployee"), icon: UserRound },
+    { id: "shared", assignmentType: "shared", label: tt("nav.assetShared"), icon: UsersRound },
+    { id: "location", assignmentType: "location", label: tt("nav.assetLocation"), icon: MapPin },
+    { id: "stock", assignmentType: "stock", label: tt("nav.assetStock"), icon: Package },
+  ], [tt]);
+
   const assetSubItems = useMemo(() => [
-    { id: DASHBOARD_PAGE_IDS.ASSET_MANAGEMENT, label: tt("nav.assetManagement"), icon: HardDrive },
+    { id: DASHBOARD_PAGE_IDS.ASSET_MANAGEMENT, label: tt("nav.assetManagement"), icon: HardDrive, children: assetAssignmentSubItems },
+    { id: DASHBOARD_PAGE_IDS.EMPLOYEE_ASSET_DIRECTORY, label: tt("nav.employeeAssetDirectory"), icon: UsersRound },
     { id: DASHBOARD_PAGE_IDS.ASSET_QR_CENTER, label: tt("nav.assetQrCenter"), icon: QrCode },
     { id: DASHBOARD_PAGE_IDS.ASSET_STOCK_AUDIT, label: tt("nav.assetStockAudit"), icon: ClipboardCheck },
-  ], [tt]);
+  ], [assetAssignmentSubItems, tt]);
 
   const workLogSubItems = useMemo(() => [
     { id: DASHBOARD_PAGE_IDS.IT_WORK_GENERAL, label: tt("nav.workGeneral"), icon: ClipboardList },
@@ -399,6 +456,9 @@ const ITDashboardSidebar = ({
     if (ASSET_SECTION_PAGE_IDS.includes(currentPage)) {
       setAssetMenuExpanded(true);
     }
+    if (currentPage === DASHBOARD_PAGE_IDS.ASSET_MANAGEMENT) {
+      setAssetManagementMenuExpanded(true);
+    }
     if (WORK_LOG_SECTION_PAGE_IDS.includes(currentPage)) {
       setWorkLogMenuExpanded(true);
     }
@@ -428,6 +488,12 @@ const ITDashboardSidebar = ({
     } else {
       onNavigatePage?.(targetPageId);
     }
+    setSidebarOpen(false);
+  };
+
+  const navigateAssetAssignment = (assignmentType) => {
+    onNavigatePage?.(DASHBOARD_PAGE_IDS.ASSET_MANAGEMENT, { assignmentType });
+    setAssetManagementMenuExpanded(true);
     setSidebarOpen(false);
   };
 
@@ -512,6 +578,13 @@ const ITDashboardSidebar = ({
             isDarkTheme={isDarkTheme}
             isActive={(subItem) => currentPage === subItem.id}
             onSelect={(subItem) => navigate(subItem.id)}
+            expandedItemId={assetManagementMenuExpanded ? DASHBOARD_PAGE_IDS.ASSET_MANAGEMENT : ""}
+            onToggleItem={(subItem) => {
+              setAssetManagementMenuExpanded((previous) => !previous);
+              if (currentPage !== subItem.id) onNavigatePage?.(subItem.id, { assignmentType: "all" });
+            }}
+            isChildActive={(child) => currentPage === DASHBOARD_PAGE_IDS.ASSET_MANAGEMENT && assetAssignmentFilter === child.assignmentType}
+            onSelectChild={(child) => navigateAssetAssignment(child.assignmentType)}
           />
         </li>
       );

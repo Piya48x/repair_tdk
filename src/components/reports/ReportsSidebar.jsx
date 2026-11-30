@@ -13,6 +13,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ShieldCheck,
+  UsersRound,
   X,
 } from "lucide-react";
 import { useScopedI18n } from "../../i18n/useScopedI18n";
@@ -47,6 +48,7 @@ const COPY = {
       gatepassCompanies: "Company Summary",
       gatepassCompaniesHint: "รถลงทะเบียนแยกตามบริษัท",
       assetOverview: "สถานะทรัพย์สิน",
+      employeeAssets: "พนักงานและอุปกรณ์ IT",
       executive: "Executive Command Center",
       itManager: "รายงานการปฏิบัติงาน IT",
       notebook: "อนุมัติยืม Notebook",
@@ -73,6 +75,7 @@ const COPY = {
       gatepassCompanies: "Company Summary",
       gatepassCompaniesHint: "Registered fleet by company",
       assetOverview: "Asset Status & Readiness",
+      employeeAssets: "Employee & IT Assets",
       executive: "Executive Command Center",
       itManager: "IT Operations Report",
       notebook: "Notebook Approvals",
@@ -99,6 +102,7 @@ const COPY = {
       gatepassCompanies: "Company Summary",
       gatepassCompaniesHint: "회사별 등록 차량",
       assetOverview: "자산 상태 및 준비도",
+      employeeAssets: "직원 및 IT 자산",
       executive: "Executive Command Center",
       itManager: "IT 운영 보고서",
       notebook: "노트북 승인",
@@ -280,6 +284,7 @@ export default function ReportsSidebar({
   ], [location.pathname, tt]);
 
   const reportItems = useMemo(() => [
+    { key: "employee-assets", label: tt("nav.employeeAssets"), to: "/reports/executive/employee-assets", icon: UsersRound, visible: canAccessRoute(currentRole, REPORT_ROUTE_PERMISSIONS.executive) || location.pathname === "/reports/executive/employee-assets" },
     { key: "assets", label: tt("nav.assetOverview"), to: "/reports/executive/assets-overview", icon: HardDrive, visible: canAccessRoute(currentRole, REPORT_ROUTE_PERMISSIONS.executive) || location.pathname === "/reports/executive/assets-overview" },
     { key: "executive", label: tt("nav.executive"), to: "/reports/executive", icon: LayoutDashboard, visible: canAccessRoute(currentRole, REPORT_ROUTE_PERMISSIONS.executive) || location.pathname === "/reports/executive" },
     { key: "it", label: tt("nav.itManager"), to: "/reports/it", icon: BarChart3, visible: canAccessRoute(currentRole, REPORT_ROUTE_PERMISSIONS.it) || location.pathname === "/reports/it" },

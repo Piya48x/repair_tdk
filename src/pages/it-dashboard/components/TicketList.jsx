@@ -744,7 +744,7 @@ const TicketList = ({
 
     if (ticket.status === "CLOSED") {
       return (
-        <div className="space-y-2">
+        <div className={isHistoryTab ? "space-y-1.5" : "space-y-2"}>
           <div className={`text-xs ${textSecondary}`}>
             {TEXT.repairDuration}{" "}
             <span className={`font-semibold ${textPrimary}`}>
@@ -754,30 +754,30 @@ const TicketList = ({
           {canUpdateClosedTicketStatus(ticket) && (
             <button
               onClick={(event) => handleCardActionClick(event, () => handleUpdateRepairStatus(ticket))}
-              className={`inline-flex w-full items-center justify-center gap-1 rounded-lg border px-3 py-2.5 text-sm font-semibold transition-colors ${neutralButtonClass}`}
+              className={`inline-flex w-full items-center justify-center gap-1 rounded-lg border px-3 font-semibold transition-colors ${isHistoryTab ? "py-2 text-xs" : "py-2.5 text-sm"} ${neutralButtonClass}`}
             >
               <FileText size={15} />
               {TEXT.updateStatus}
             </button>
           )}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className={`flex flex-col sm:flex-row sm:items-center ${isHistoryTab ? "gap-1.5" : "gap-2"}`}>
             <button
               onClick={(event) => handleCardActionClick(event, () => openCaseChat(ticket))}
-              className={`inline-flex min-w-0 items-center justify-center gap-1 rounded-lg border px-3 py-2.5 text-sm font-semibold transition-colors sm:flex-1 ${neutralButtonClass}`}
+              className={`inline-flex min-w-0 items-center justify-center gap-1 rounded-lg border px-3 font-semibold transition-colors sm:flex-1 ${isHistoryTab ? "py-2 text-xs" : "py-2.5 text-sm"} ${neutralButtonClass}`}
             >
               <MessageSquare size={15} />
               {TEXT.caseChat}
             </button>
             <button
               onClick={(event) => handleCardActionClick(event, () => handleViewDetails(ticket))}
-              className={`inline-flex min-w-0 items-center justify-center gap-1 rounded-lg border px-3 py-2.5 text-sm font-semibold transition-colors sm:flex-1 ${neutralButtonClass}`}
+              className={`inline-flex min-w-0 items-center justify-center gap-1 rounded-lg border px-3 font-semibold transition-colors sm:flex-1 ${isHistoryTab ? "py-2 text-xs" : "py-2.5 text-sm"} ${neutralButtonClass}`}
             >
               <Eye size={15} />
               {TEXT.viewDetail}
             </button>
             <button
               onClick={(event) => handleCardActionClick(event, () => handleDeleteTicket(ticket))}
-              className={`inline-flex shrink-0 items-center justify-center rounded-lg border px-3 py-2.5 text-sm font-semibold transition-colors ${roseOutlineButtonClass}`}
+              className={`inline-flex shrink-0 items-center justify-center rounded-lg border px-3 font-semibold transition-colors ${isHistoryTab ? "py-2 text-xs" : "py-2.5 text-sm"} ${roseOutlineButtonClass}`}
               title={TEXT.deleteHistory}
             >
               <Trash2 size={15} />
@@ -799,7 +799,11 @@ const TicketList = ({
   };
 
   const renderCardGrid = () => (
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+    <div className={`grid grid-cols-1 ${
+      isHistoryTab
+        ? "items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        : "gap-6 md:grid-cols-2 xl:grid-cols-3"
+    }`}>
       {filteredTickets.map((ticket) => {
         const priorityMeta = PRIORITY_STYLES[ticket.priority] || PRIORITY_STYLES.default;
         const statusClass = getStatusBadgeClass(ticket);
@@ -814,7 +818,7 @@ const TicketList = ({
             aria-label={isCardInteractive ? `${TEXT.viewDetail}: ${ticket.title}` : undefined}
             onClick={isCardInteractive ? () => handleViewDetails(ticket) : undefined}
             onKeyDown={isCardInteractive ? (event) => handleCardKeyDown(event, ticket) : undefined}
-            className={`flex h-full flex-col rounded-2xl border p-5 shadow-sm transition ${
+            className={`flex flex-col rounded-2xl border shadow-sm transition ${isHistoryTab ? "h-auto p-4" : "h-full p-5"} ${
               isCardInteractive
                 ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2b59b0]/40"
                 : "hover:shadow-md"
@@ -826,7 +830,7 @@ const TicketList = ({
                 : listWrapClass
             }`}
           >
-              <div className="mb-3 flex items-start justify-between gap-3">
+              <div className={`${isHistoryTab ? "mb-2.5 gap-2.5" : "mb-3 gap-3"} flex items-start justify-between`}>
                 <div className="flex min-w-0 items-center gap-2">
                   <span className={`h-2.5 w-2.5 rounded-full ${priorityMeta.dot}`} />
                   <span
@@ -866,10 +870,10 @@ const TicketList = ({
               </div>
             </div>
 
-            <h3 className={`line-clamp-2 text-base font-semibold ${textPrimary}`}>{ticket.title}</h3>
-            <p className={`mt-1 text-xs font-mono ${textSecondary}`}>{formatTicketId(ticket.id)}</p>
+            <h3 className={`font-semibold ${isHistoryTab ? "line-clamp-1 text-sm leading-5" : "line-clamp-2 text-base"} ${textPrimary}`}>{ticket.title}</h3>
+            <p className={`${isHistoryTab ? "mt-0.5" : "mt-1"} text-xs font-mono ${textSecondary}`}>{formatTicketId(ticket.id)}</p>
 
-            <div className={`mt-3 rounded-xl p-3 ${softSurface}`}>
+            <div className={`${isHistoryTab ? "mt-2.5 rounded-xl p-2.5" : "mt-3 rounded-xl p-3"} ${softSurface}`}>
               <div className="flex items-start gap-3">
                 <img
                   src={resolveReporterAvatar(ticket)}
@@ -877,7 +881,7 @@ const TicketList = ({
                     event.currentTarget.src = buildAvatarFallback(ticket.reporter_name || "U", "2b59b0");
                   }}
                   alt={ticket.reporter_name || TEXT.reporterFallback}
-                  className="h-9 w-9 shrink-0 rounded-full border border-[#2b59b0]/20 bg-white object-cover"
+                  className={`${isHistoryTab ? "h-8 w-8" : "h-9 w-9"} shrink-0 rounded-full border border-[#2b59b0]/20 bg-white object-cover`}
                 />
                 <div className="min-w-0 flex-1">
                   <p className={`text-[11px] font-semibold uppercase tracking-wide ${textMuted}`}>
@@ -886,7 +890,7 @@ const TicketList = ({
                   <p className={`truncate text-sm font-semibold ${textPrimary}`}>
                     {ticket.reporter_name || TEXT.reporterFallback}
                   </p>
-                  <div className="mt-1 flex flex-wrap gap-1.5">
+                  <div className={`${isHistoryTab ? "mt-0.5 gap-1" : "mt-1 gap-1.5"} flex flex-wrap`}>
                     <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] ${chipClass}`}>
                       <User size={12} />
                       {resolveReporterEmpId(ticket)}
@@ -900,15 +904,15 @@ const TicketList = ({
               </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <div className={`rounded-xl p-3 ${softSurface}`}>
+            <div className={`${isHistoryTab ? "mt-2.5 gap-2" : "mt-3 gap-2"} grid grid-cols-2`}>
+              <div className={`${isHistoryTab ? "rounded-xl p-2.5" : "rounded-xl p-3"} ${softSurface}`}>
                 <p className={`mb-1 text-[11px] font-semibold ${textMuted}`}>{TEXT.location}</p>
                 <p className={`flex items-center gap-1.5 text-xs font-medium ${textPrimary}`}>
                   <MapPin size={13} className="text-[#2b59b0]" />
                   <span className="truncate">{resolveTicketLocation(ticket)}</span>
                 </p>
               </div>
-              <div className={`rounded-xl p-3 ${softSurface}`}>
+              <div className={`${isHistoryTab ? "rounded-xl p-2.5" : "rounded-xl p-3"} ${softSurface}`}>
                 <p className={`mb-1 text-[11px] font-semibold ${textMuted}`}>{TEXT.category}</p>
                 <p className={`flex items-center gap-1.5 text-xs font-medium ${textPrimary}`}>
                   {getDeviceIcon(resolveTicketCategory(ticket) || ticket.device_type)}
@@ -918,11 +922,11 @@ const TicketList = ({
             </div>
 
             {ticket.description && (
-              <p className={`mt-3 line-clamp-2 text-xs leading-relaxed ${textSecondary}`}>{ticket.description}</p>
+              <p className={`${isHistoryTab ? "mt-2 line-clamp-1" : "mt-3 line-clamp-2"} text-xs leading-relaxed ${textSecondary}`}>{ticket.description}</p>
             )}
 
             {(ticket.assigned_name || ticket.assigned_employee_id) && (
-              <div className={`mt-3 flex items-center gap-2 rounded-xl px-3 py-2 text-xs ${softSurface}`}>
+              <div className={`${isHistoryTab ? "mt-2.5 rounded-xl px-2.5 py-2" : "mt-3 rounded-xl px-3 py-2"} flex items-center gap-2 text-xs ${softSurface}`}>
                 {resolveAssigneeAvatar(ticket) ? (
                   <img
                     src={resolveAssigneeAvatar(ticket)}
@@ -942,7 +946,7 @@ const TicketList = ({
               </div>
             )}
 
-            <div className="mt-3 flex items-center justify-between">
+            <div className={`${isHistoryTab ? "mt-2" : "mt-3"} flex items-center justify-between`}>
               <span className={`inline-flex rounded-md border px-2.5 py-1 text-xs font-semibold ${statusClass}`}>
                 {getStatusText(ticket)}
               </span>
@@ -954,7 +958,7 @@ const TicketList = ({
               </div>
             </div>
 
-            <div className="mt-4 pt-3">{renderCardActions(ticket)}</div>
+            <div className={isHistoryTab ? "mt-3 pt-2" : "mt-4 pt-3"}>{renderCardActions(ticket)}</div>
           </article>
         );
       })}

@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { supabase } from "../lib/supabaseClient";
 import { useScopedI18n } from "../i18n/useScopedI18n";
 
 const WORK_LOCATION_OPTIONS = ["MIANOFFICE", "DS", "DV", "PL", "MK", "SQ", "D1", "D2", "HN"];
@@ -112,35 +111,9 @@ export default function Register({ onRegister, loading }) {
   const [department, setDepartment] = useState("");
   const [position, setPosition] = useState("");
   const [idCardFile, setIdCardFile] = useState(null);
-  const [uploadingImage, setUploadingImage] = useState(false);
   const [acceptPolicy, setAcceptPolicy] = useState(false);
 
   const isValidEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
-
-  const handleUploadIdCard = async () => {
-    if (!idCardFile) return null;
-
-    setUploadingImage(true);
-    try {
-      const fileExt = idCardFile.name.split(".").pop();
-      const fileName = `${employeeCode.toUpperCase()}_id_${Date.now()}.${fileExt}`;
-
-      const { error } = await supabase.storage.from("id-cards").upload(fileName, idCardFile, {
-        cacheControl: "3600",
-        upsert: false,
-      });
-
-      if (error) throw error;
-
-      const { data } = supabase.storage.from("id-cards").getPublicUrl(fileName);
-      return data.publicUrl;
-    } catch (err) {
-      alert(tt("uploadFailed", { message: err.message }));
-      return null;
-    } finally {
-      setUploadingImage(false);
-    }
-  };
 
   const handleSubmitRegister = async (event) => {
     event.preventDefault();
@@ -170,9 +143,6 @@ export default function Register({ onRegister, loading }) {
       return;
     }
 
-    const idCardUrl = await handleUploadIdCard();
-    if (!idCardUrl) return;
-
     onRegister({
       fullName,
       firstNameEn,
@@ -183,7 +153,7 @@ export default function Register({ onRegister, loading }) {
       employeeCode,
       department,
       position,
-      idCardUrl,
+      idCardFile,
       password,
       confirmPassword,
     });
@@ -348,14 +318,14 @@ export default function Register({ onRegister, loading }) {
 
         <button
           type="submit"
-          disabled={loading || uploadingImage}
+          disabled={loading}
           className={`w-full rounded-2xl py-4 font-black text-white transition-all ${
-            loading || uploadingImage
+            loading
               ? "cursor-not-allowed bg-slate-400"
               : "bg-blue-600 hover:bg-blue-700 active:scale-[0.98]"
           }`}
         >
-          {loading || uploadingImage ? tt("submitting") : tt("submit")}
+          {loading ? tt("submitting") : tt("submit")}
         </button>
       </form>
     </div>

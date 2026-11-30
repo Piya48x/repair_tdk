@@ -3,6 +3,26 @@ const DEFAULT_MANAGED_FILE_BYTES = 20 * 1024 * 1024;
 const DEFAULT_SIGNED_URL_TTL_SECONDS = 15 * 60;
 const ALLOWED_ATTACHMENT_KINDS = new Set(["before", "after", "chat", "general"]);
 const MANAGED_FILE_SCOPES = new Set(["stock-files", "it-assets", "asset-audits", "asset-moves"]);
+const USER_FILE_SCOPES = new Set([
+  "chat-files",
+  "note-attachments",
+  "notebook-proofs",
+  "pickup-equipment",
+  "id-cards",
+  "profile-avatars",
+  "employee-photos",
+]);
+const R2_FILE_SCOPES = new Set([
+  ...MANAGED_FILE_SCOPES,
+  ...USER_FILE_SCOPES,
+  "it-work-records",
+]);
+const IMAGE_ONLY_SCOPES = new Set([
+  "notebook-proofs",
+  "id-cards",
+  "profile-avatars",
+  "employee-photos",
+]);
 
 function normalizeText(value) {
   return String(value ?? "").trim();
@@ -118,7 +138,7 @@ function ticketIdFromObjectKey(key) {
 function isCapabilityObjectKey(key) {
   const parts = normalizeText(key).split("/").filter(Boolean);
   if (parts.length < 3) return false;
-  return ["tickets", "history", "it-work-records", ...MANAGED_FILE_SCOPES].includes(parts[0]);
+  return ["tickets", "history", ...R2_FILE_SCOPES].includes(parts[0]);
 }
 
 function bytesToBase64Url(bytes) {
@@ -223,6 +243,168 @@ async function canManageITWork(auth, env) {
   return ["admin", "it_support", "it_manager"].includes(role);
 }
 
+async function canReadRow(table, column, value, auth, env) {
+  const endpoint = new URL(`${normalizeText(env.SUPABASE_URL).replace(/\/$/, "")}/rest/v1/${table}`);
+  endpoint.searchParams.set(column, `eq.${normalizeText(value)}`);
+  endpoint.searchParams.set("select", column);
+  endpoint.searchParams.set("limit", "1");
+
+  const response = await fetch(endpoint, {
+    headers: {
+      Accept: "application/json",
+      apikey: normalizeText(env.SUPABASE_ANON_KEY),
+      Authorization: `Bearer ${auth.token}`,
+    },
+  });
+  if (!response.ok) return false;
+  const rows = await response.json();
+  return Array.isArray(rows) && rows.length > 0;
+}
+
+async function canUseFileScope(scope, recordKey, auth, env) {
+  if (!R2_FILE_SCOPES.has(scope)) return false;
+  if (MANAGED_FILE_SCOPES.has(scope) || scope === "it-work-records" || scope === "employee-photos") {
+    return canManageITWork(auth, env);
+  }
+  if (scope === "profile-avatars" || scope === "id-cards") {
+    return normalizeText(recordKey) === normalizeText(auth.user.id) || canManageITWork(auth, env);
+  }
+  if (scope === "notebook-proofs") {
+    return normalizeText(recordKey) === normalizeText(auth.user.id) || canManageITWork(auth, env);
+  }
+  if (scope === "chat-files") {
+    return canReadRow("chat_rooms", "id", recordKey, auth, env);
+  }
+  if (scope === "note-attachments") {
+    return canReadRow("notes", "id", recordKey, auth, env);
+  }
+  if (scope === "pickup-equipment") {
+    return canAccessTicket(recordKey, auth, env);
+  }
+  return false;
+}
+
+async function insertR2Metadata({ objectKey, scope, recordKey, kind, file, auth }, env) {
+  const endpoint = `${normalizeText(env.SUPABASE_URL).replace(/\/$/, "")}/rest/v1/r2_file_objects`;
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      apikey: normalizeText(env.SUPABASE_ANON_KEY),
+      Authorization: `Bearer ${auth.token}`,
+      "Content-Type": "application/json",
+      Prefer: "return=minimal",
+    },
+    body: JSON.stringify({
+      object_key: objectKey,
+      scope,
+      record_key: normalizeText(recordKey),
+      kind: normalizeText(kind) || "general",
+      owner_user_id: auth.user.id,
+      file_name: normalizeText(file.name) || "attachment",
+      mime_type: normalizeText(file.type) || "application/octet-stream",
+      file_size: Number(file.size || 0),
+    }),
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`Unable to record R2 metadata (${response.status}): ${detail.slice(0, 300)}`);
+  }
+}
+
+async function deleteR2Metadata(objectKeys, auth, env) {
+  await Promise.all(objectKeys.map(async (objectKey) => {
+    const endpoint = new URL(`${normalizeText(env.SUPABASE_URL).replace(/\/$/, "")}/rest/v1/r2_file_objects`);
+    endpoint.searchParams.set("object_key", `eq.${objectKey}`);
+    await fetch(endpoint, {
+      method: "DELETE",
+      headers: {
+        apikey: normalizeText(env.SUPABASE_ANON_KEY),
+        Authorization: `Bearer ${auth.token}`,
+      },
+    });
+  }));
+}
+
+async function handleR2FileUpload(request, env, auth) {
+  const formData = await request.formData();
+  const file = formData.get("file");
+  const scope = normalizeText(formData.get("scope")).toLowerCase();
+  const recordKey = sanitizePathSegment(formData.get("recordKey"), "record");
+  const kind = sanitizePathSegment(formData.get("kind"), "general");
+
+  if (!R2_FILE_SCOPES.has(scope)) {
+    return json(request, env, { error: "Invalid R2 file scope" }, 400);
+  }
+  if (!(await canUseFileScope(scope, recordKey, auth, env))) {
+    return json(request, env, { error: "R2 file access denied" }, 403);
+  }
+  if (!file || typeof file.arrayBuffer !== "function") {
+    return json(request, env, { error: "file is required" }, 400);
+  }
+
+  const configuredMax = Number(env.MANAGED_MAX_FILE_BYTES || DEFAULT_MANAGED_FILE_BYTES);
+  const maxBytes = Number.isFinite(configuredMax) && configuredMax > 0
+    ? configuredMax
+    : DEFAULT_MANAGED_FILE_BYTES;
+  if (Number(file.size || 0) > maxBytes) {
+    return json(request, env, { error: `File exceeds ${maxBytes} bytes` }, 413);
+  }
+
+  const contentType = normalizeText(file.type) || "application/octet-stream";
+  if (IMAGE_ONLY_SCOPES.has(scope) && !contentType.toLowerCase().startsWith("image/")) {
+    return json(request, env, { error: "This file scope accepts images only" }, 415);
+  }
+
+  const fileName = sanitizePathSegment(file.name, "attachment");
+  const objectKey = `${scope}/${sanitizePathSegment(auth.user.id, "unknown")}/${recordKey}/${kind}/${crypto.randomUUID()}-${fileName}`;
+
+  await env.TICKET_HISTORY.put(objectKey, file.stream(), {
+    httpMetadata: { contentType },
+    customMetadata: {
+      scope,
+      recordKey,
+      kind,
+      originalName: normalizeText(file.name).slice(0, 500),
+      uploadedBy: auth.user.id,
+    },
+  });
+
+  try {
+    await insertR2Metadata({ objectKey, scope, recordKey, kind, file, auth }, env);
+  } catch (error) {
+    await env.TICKET_HISTORY.delete(objectKey);
+    throw error;
+  }
+
+  return json(request, env, {
+    objectKey,
+    fileName: normalizeText(file.name) || fileName,
+    mimeType: contentType,
+    size: Number(file.size || 0),
+    permanentUrl: await buildCapabilityFileUrl(request, objectKey, env),
+    url: await buildSignedFileUrl(request, objectKey, env),
+  }, 201);
+}
+
+async function handleR2FileDelete(request, env, auth) {
+  const payload = await request.json();
+  const requestedKeys = Array.isArray(payload?.objectKeys) ? payload.objectKeys : [payload?.objectKey];
+  const objectKeys = [...new Set(requestedKeys.map(normalizeText).filter(Boolean))].slice(0, 100);
+  const isStaff = await canManageITWork(auth, env);
+  const allowedKeys = objectKeys.filter((key) => {
+    const parts = key.split("/").filter(Boolean);
+    return R2_FILE_SCOPES.has(parts[0]) && (isStaff || parts[1] === auth.user.id);
+  });
+
+  if (allowedKeys.length !== objectKeys.length || allowedKeys.length === 0) {
+    return json(request, env, { error: "R2 file delete access denied" }, 403);
+  }
+
+  await env.TICKET_HISTORY.delete(allowedKeys);
+  await deleteR2Metadata(allowedKeys, auth, env);
+  return json(request, env, { deleted: allowedKeys.length });
+}
+
 async function handleITWorkUpload(request, env, auth) {
   if (!(await canManageITWork(auth, env))) {
     return json(request, env, { error: "IT work evidence access denied" }, 403);
@@ -253,6 +435,20 @@ async function handleITWorkUpload(request, env, auth) {
       uploadedBy: auth.user.id,
     },
   });
+
+  try {
+    await insertR2Metadata({
+      objectKey,
+      scope: "it-work-records",
+      recordKey,
+      kind: "evidence",
+      file,
+      auth,
+    }, env);
+  } catch (error) {
+    await env.TICKET_HISTORY.delete(objectKey);
+    throw error;
+  }
 
   return json(request, env, {
     objectKey,
@@ -413,6 +609,13 @@ async function handleUpload(request, env, auth) {
     },
   });
 
+  try {
+    await insertR2Metadata({ objectKey, scope: "tickets", recordKey: ticketId, kind, file, auth }, env);
+  } catch (error) {
+    await env.TICKET_HISTORY.delete(objectKey);
+    throw error;
+  }
+
   return json(request, env, {
     objectKey,
     fileName: normalizeText(file.name) || fileName,
@@ -507,6 +710,12 @@ export default {
       }
       if (request.method === "POST" && url.pathname === "/sign") {
         return handleSign(request, env, auth);
+      }
+      if (request.method === "POST" && url.pathname === "/files/upload") {
+        return handleR2FileUpload(request, env, auth);
+      }
+      if (request.method === "DELETE" && url.pathname === "/files") {
+        return handleR2FileDelete(request, env, auth);
       }
       if (request.method === "POST" && url.pathname === "/it-work/upload") {
         return handleITWorkUpload(request, env, auth);

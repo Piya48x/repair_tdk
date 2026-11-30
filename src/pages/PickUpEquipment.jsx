@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
 import { insertTicketWithSchemaFallback } from '../lib/ticketSchemaCompat';
 import { useScopedI18n } from '../i18n/useScopedI18n';
+import { R2_FILE_SCOPES, uploadR2File } from '../services/ticketHistoryStorageService';
 import {
   ArrowLeft,
   Monitor, Wifi, ShieldCheck, ShoppingCart,
@@ -803,7 +804,7 @@ const PickUpEquipment = ({ embedded = false }) => {
     setSelectedFiles(prev => prev.filter((_, i) => i !== index));
   };
 
-  // Upload files to Supabase Storage
+  // Upload new files to Cloudflare R2. Legacy Supabase Storage URLs remain readable.
   const uploadFiles = async (ticketId) => {
     if (selectedFiles.length === 0) return [];
 
@@ -813,30 +814,18 @@ const PickUpEquipment = ({ embedded = false }) => {
     try {
       for (let i = 0; i < selectedFiles.length; i++) {
         const file = selectedFiles[i];
-        const fileExt = file.name.split('.').pop();
-        const fileName = `${ticketId}_${Date.now()}_${i}.${fileExt}`;
-        const filePath = `ticket-attachments/${fileName}`;
-
-        // Upload to Supabase Storage
-        const { data, error } = await supabase.storage
-          .from('it-service-attachments')
-          .upload(filePath, file);
-
-        if (error) {
-          console.error('Upload error:', error);
-          continue;
-        }
-
-        // Get public URL
-        const { data: { publicUrl } } = supabase.storage
-          .from('it-service-attachments')
-          .getPublicUrl(filePath);
-
-        uploadedUrls.push(publicUrl);
+        const result = await uploadR2File({
+          scope: R2_FILE_SCOPES.PICKUP_EQUIPMENT,
+          recordKey: ticketId,
+          kind: `attachment-${i}`,
+          file,
+        });
+        uploadedUrls.push(result.permanentUrl);
         setUploadProgress(((i + 1) / selectedFiles.length) * 100);
       }
     } catch (error) {
       console.error('File upload error:', error);
+      throw error;
     } finally {
       setIsUploading(false);
     }

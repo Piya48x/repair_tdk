@@ -2,6 +2,12 @@ import imageCompression from "browser-image-compression";
 import { createClient } from "@supabase/supabase-js";
 import { getPasswordResetRedirectUrl } from "../../../lib/authHelpers";
 import { supabase } from "../../../lib/supabaseClient";
+import {
+  deleteR2Files,
+  getR2ObjectKeyFromUrl,
+  R2_FILE_SCOPES,
+  uploadR2File,
+} from "../../../services/ticketHistoryStorageService";
 
 export const ACCOUNT_ROLE_OPTIONS = [
   { value: "user", label: "User" },
@@ -395,6 +401,11 @@ function resolveStoragePathFromPublicUrl(bucketName, publicUrl) {
 }
 
 async function maybeRemoveStoredAvatar(publicUrl) {
+  const r2ObjectKey = getR2ObjectKeyFromUrl(publicUrl);
+  if (r2ObjectKey) {
+    await deleteR2Files([r2ObjectKey]);
+    return;
+  }
   const storagePath = resolveStoragePathFromPublicUrl(PROFILE_AVATAR_BUCKET, publicUrl);
   if (!storagePath) return;
 
@@ -423,26 +434,15 @@ async function uploadAvatarFile(memberId, file) {
     console.warn("Avatar compression warning:", error);
   }
 
-  const extension = sanitizeFileName(processedFile.name).split(".").pop() || "jpg";
-  const filePath = `${normalizeText(memberId)}/${Date.now()}-${sanitizeFileName(
-    processedFile.name || `avatar.${extension}`,
-  )}`;
-
-  const { error: uploadError } = await supabase.storage
-    .from(PROFILE_AVATAR_BUCKET)
-    .upload(filePath, processedFile, {
-      cacheControl: "3600",
-      upsert: false,
-    });
-
-  if (uploadError) {
-    throw uploadError;
-  }
-
-  const { data } = supabase.storage.from(PROFILE_AVATAR_BUCKET).getPublicUrl(filePath);
+  const result = await uploadR2File({
+    scope: R2_FILE_SCOPES.PROFILE_AVATARS,
+    recordKey: memberId,
+    kind: "avatar",
+    file: processedFile,
+  });
   return {
-    publicUrl: data?.publicUrl || "",
-    path: filePath,
+    publicUrl: result.permanentUrl,
+    path: result.objectKey,
   };
 }
 
@@ -633,14 +633,9 @@ export async function createManagedAccount(profile, password) {
 }
 
 export async function uploadManagedAccountAvatar(memberId, file, previousUrl = "") {
-  try {
-    const uploadResult = await uploadAvatarFile(memberId, file);
-    await maybeRemoveStoredAvatar(previousUrl);
-    return uploadResult.publicUrl;
-  } catch (error) {
-    console.warn("Profile avatar storage upload failed, falling back to inline data URL:", error);
-    return readFileAsDataUrl(file);
-  }
+  const uploadResult = await uploadAvatarFile(memberId, file);
+  await maybeRemoveStoredAvatar(previousUrl);
+  return uploadResult.publicUrl;
 }
 
 export async function removeManagedAccountAvatar(memberId, email, form) {

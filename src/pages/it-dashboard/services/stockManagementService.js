@@ -2,7 +2,6 @@ import { supabase } from "../../../lib/supabaseClient";
 import {
   deleteManagedR2Files,
   isManagedR2ObjectKey,
-  isTicketHistoryStorageEnabled,
   uploadManagedR2File,
 } from "../../../services/ticketHistoryStorageService";
 
@@ -78,29 +77,13 @@ async function cleanupUploadedPaths(paths) {
 }
 
 async function uploadStockFile({ file, recordKey, kind, fallbackPath }) {
-  if (isTicketHistoryStorageEnabled()) {
-    try {
-      const result = await uploadManagedR2File({
-        scope: "stock-files",
-        recordKey,
-        kind,
-        file,
-      });
-      return { filePath: result.objectKey, fileUrl: result.permanentUrl };
-    } catch (error) {
-      console.warn("R2 stock upload failed; using Supabase Storage fallback:", error);
-    }
-  }
-
-  const { error } = await supabase.storage
-    .from(STOCK_ATTACHMENT_BUCKET)
-    .upload(fallbackPath, file, {
-      upsert: false,
-      contentType: file?.type || "application/octet-stream",
-    });
-  if (error) throw error;
-  const { data } = supabase.storage.from(STOCK_ATTACHMENT_BUCKET).getPublicUrl(fallbackPath);
-  return { filePath: fallbackPath, fileUrl: normalizeText(data?.publicUrl) };
+  const result = await uploadManagedR2File({
+    scope: "stock-files",
+    recordKey,
+    kind,
+    file,
+  });
+  return { filePath: result.objectKey, fileUrl: result.permanentUrl };
 }
 
 export function isStockSchemaError(error) {

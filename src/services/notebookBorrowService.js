@@ -3,8 +3,9 @@
 import {
   deleteManagedR2Files,
   getR2ObjectKeyFromUrl,
-  isTicketHistoryStorageEnabled,
+  R2_FILE_SCOPES,
   uploadManagedR2File,
+  uploadR2File,
 } from "./ticketHistoryStorageService";
 
 export const NOTEBOOK_PROOF_BUCKET = "notebook-borrow-proof";
@@ -324,72 +325,37 @@ function getStorageObjectPath(publicUrl, bucketName) {
 
 export async function uploadNotebookProof(file, userId) {
   if (!file) throw new Error("Missing file");
-
-  const safeUserId = sanitizePathSegment(userId || "unknown");
-  const safeName = sanitizePathSegment(file.name || `proof_${Date.now()}`);
-  const filePath = `borrow/${safeUserId}/${Date.now()}_${safeName}`;
-
-  const { error: uploadError } = await supabase.storage
-    .from(NOTEBOOK_PROOF_BUCKET)
-    .upload(filePath, file, { upsert: false });
-
-  if (uploadError) throw uploadError;
-
-  const { data } = supabase.storage.from(NOTEBOOK_PROOF_BUCKET).getPublicUrl(filePath);
-  return data?.publicUrl || "";
+  const result = await uploadR2File({
+    scope: R2_FILE_SCOPES.NOTEBOOK_PROOFS,
+    recordKey: userId,
+    kind: "borrow",
+    file,
+  });
+  return result.permanentUrl;
 }
 
 export async function uploadNotebookReturnProof(file, userId) {
   if (!file) throw new Error("Missing file");
-
-  const safeUserId = sanitizePathSegment(userId || "unknown");
-  const safeName = sanitizePathSegment(file.name || `return_${Date.now()}`);
-  const filePath = `borrow/${safeUserId}/${Date.now()}_return_${safeName}`;
-
-  const { error: uploadError } = await supabase.storage
-    .from(NOTEBOOK_PROOF_BUCKET)
-    .upload(filePath, file, { upsert: false });
-
-  if (uploadError) throw uploadError;
-
-  const { data } = supabase.storage.from(NOTEBOOK_PROOF_BUCKET).getPublicUrl(filePath);
-  return data?.publicUrl || "";
+  const result = await uploadR2File({
+    scope: R2_FILE_SCOPES.NOTEBOOK_PROOFS,
+    recordKey: userId,
+    kind: "return",
+    file,
+  });
+  return result.permanentUrl;
 }
 
 export async function uploadNotebookAssetImage(file, assetCode) {
   if (!file) throw new Error("Missing file");
-
-  if (isTicketHistoryStorageEnabled()) {
-    try {
-      const result = await uploadManagedR2File({
-        scope: "it-assets",
-        recordKey: assetCode || "notebook",
-        kind: "notebook",
-        file,
-      });
-      return {
-        publicUrl: result.permanentUrl,
-        path: result.objectKey,
-      };
-    } catch (error) {
-      console.warn("R2 notebook asset upload failed; using Supabase Storage fallback:", error);
-    }
-  }
-
-  const safeAssetCode = sanitizePathSegment(assetCode || "notebook");
-  const safeName = sanitizePathSegment(file.name || `notebook_${Date.now()}`);
-  const filePath = `assets/${safeAssetCode}/${Date.now()}_${safeName}`;
-
-  const { error: uploadError } = await supabase.storage
-    .from(NOTEBOOK_ASSET_BUCKET)
-    .upload(filePath, file, { upsert: false });
-
-  if (uploadError) throw uploadError;
-
-  const { data } = supabase.storage.from(NOTEBOOK_ASSET_BUCKET).getPublicUrl(filePath);
+  const result = await uploadManagedR2File({
+    scope: R2_FILE_SCOPES.IT_ASSETS,
+    recordKey: assetCode || "notebook",
+    kind: "notebook",
+    file,
+  });
   return {
-    publicUrl: data?.publicUrl || "",
-    path: filePath,
+    publicUrl: result.permanentUrl,
+    path: result.objectKey,
   };
 }
 

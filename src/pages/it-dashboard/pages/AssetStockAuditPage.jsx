@@ -562,19 +562,20 @@ function UnregisteredAssetModal({ tag, session, currentUser, onSaved, onClose })
 
 function SummaryCard({ label, value, hint, icon: Icon, tone = "blue", theme }) {
   const tones = {
-    blue: "border-blue-200 bg-blue-50 text-blue-700",
-    emerald: "border-emerald-200 bg-emerald-50 text-emerald-700",
-    amber: "border-amber-200 bg-amber-50 text-amber-800",
-    rose: "border-rose-200 bg-rose-50 text-rose-700",
+    blue: "bg-blue-50 text-blue-700",
+    emerald: "bg-emerald-50 text-emerald-700",
+    amber: "bg-amber-50 text-amber-800",
+    rose: "bg-rose-50 text-rose-700",
   };
   const darkClass = "border-slate-700 bg-slate-900/70 text-slate-100";
+  const lightClass = "border-slate-200 bg-white text-slate-900";
   return (
-    <div className={`rounded-2xl border p-4 ${theme === "dark" ? darkClass : tones[tone]}`}>
+    <div className={`rounded-2xl border p-4 ${theme === "dark" ? darkClass : lightClass}`}>
       <div className="flex items-start justify-between gap-3">
-        <div><p className={`text-xs font-bold ${theme === "dark" ? "text-slate-400" : "opacity-75"}`}>{label}</p><p className="mt-1 text-2xl font-black">{value}</p></div>
-        <span className={`rounded-xl p-2 ${theme === "dark" ? "bg-slate-800 text-blue-300" : "bg-white/80"}`}><Icon size={19} /></span>
+        <div><p className={`text-xs font-bold ${theme === "dark" ? "text-slate-400" : "text-slate-500"}`}>{label}</p><p className="mt-1 text-2xl font-black">{value}</p></div>
+        <span className={`rounded-xl p-2.5 ${theme === "dark" ? "bg-slate-800 text-blue-300" : tones[tone]}`}><Icon size={19} /></span>
       </div>
-      <p className={`mt-2 text-xs ${theme === "dark" ? "text-slate-400" : "opacity-75"}`}>{hint}</p>
+      <p className={`mt-2 text-xs ${theme === "dark" ? "text-slate-400" : "text-slate-500"}`}>{hint}</p>
     </div>
   );
 }
@@ -806,7 +807,7 @@ export default function AssetStockAuditPage({ theme = "light", currentUser }) {
   }
 
   return (
-    <div className="space-y-5">
+    <div className={`asset-operations-page space-y-4 ${isDark ? "is-dark" : ""}`}>
       <section className={`overflow-hidden rounded-2xl border ${shellClass}`}>
         <div className="relative overflow-hidden px-5 py-5 sm:px-6">
           <div className="absolute -right-16 -top-20 h-56 w-56 rounded-full bg-blue-500/10 blur-2xl" />

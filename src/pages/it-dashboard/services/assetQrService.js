@@ -3,7 +3,6 @@ import { fetchProfilesWithCompatibility } from "../../../lib/profileSchemaCompat
 import {
   deleteManagedR2Files,
   isManagedR2ObjectKey,
-  isTicketHistoryStorageEnabled,
   uploadManagedR2File,
 } from "../../../services/ticketHistoryStorageService";
 
@@ -150,33 +149,14 @@ async function uploadAssetEvidence({ assetId, assetTag, files, currentUserId }) 
     for (let index = 0; index < safeFiles.length; index += 1) {
       const file = safeFiles[index];
       const safeName = sanitizePathSegment(file.name || `asset_${Date.now()}.jpg`);
-      const path = `assets/${sanitizePathSegment(assetTag)}/${Date.now()}_${index}_${safeName}`;
-      let filePath = path;
-      let fileUrl = "";
-
-      if (isTicketHistoryStorageEnabled()) {
-        try {
-          const result = await uploadManagedR2File({
-            scope: "it-assets",
-            recordKey: assetId,
-            kind: "evidence",
-            file,
-          });
-          filePath = result.objectKey;
-          fileUrl = result.permanentUrl;
-        } catch (error) {
-          console.warn("R2 asset upload failed; using Supabase Storage fallback:", error);
-        }
-      }
-
-      if (!fileUrl) {
-        const { error: uploadError } = await supabase.storage
-          .from(ASSET_EVIDENCE_BUCKET)
-          .upload(path, file, { contentType: file.type || undefined, upsert: false });
-        if (uploadError) throw uploadError;
-        const { data: publicData } = supabase.storage.from(ASSET_EVIDENCE_BUCKET).getPublicUrl(path);
-        fileUrl = publicData?.publicUrl || "";
-      }
+      const result = await uploadManagedR2File({
+        scope: "it-assets",
+        recordKey: assetId,
+        kind: "evidence",
+        file,
+      });
+      const filePath = result.objectKey;
+      const fileUrl = result.permanentUrl;
 
       uploadedPaths.push(filePath);
       rows.push({

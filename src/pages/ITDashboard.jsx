@@ -240,6 +240,7 @@ const ITDashboard = () => {
       ? location.state.dashboardPage
       : DASHBOARD_PAGE_IDS.DASHBOARD
   ));
+  const [assetAssignmentFilter, setAssetAssignmentFilter] = useState("all");
   const [activeTab, setActiveTab] = useState("INCOMING");
   const [isOnline, setIsOnline] = useState(true);
   const [currentUser, setCurrentUser] = useState(null);
@@ -336,11 +337,14 @@ const ITDashboard = () => {
     setCurrentPage(TAB_TO_PAGE[tabId] || DASHBOARD_PAGE_IDS.TICKETS);
   };
 
-  const handleNavigatePage = (pageId) => {
+  const handleNavigatePage = (pageId, options = {}) => {
     if (STOCK_PAGE_TO_SECTION[pageId]) {
       setStockManagementSection(STOCK_PAGE_TO_SECTION[pageId]);
     }
     setCurrentPage(pageId);
+    if (pageId === DASHBOARD_PAGE_IDS.ASSET_MANAGEMENT && options.assignmentType) {
+      setAssetAssignmentFilter(options.assignmentType);
+    }
     if (pageId === DASHBOARD_PAGE_IDS.DASHBOARD || pageId === DASHBOARD_PAGE_IDS.TICKETS) {
       setActiveTab("INCOMING");
       return;
@@ -1801,6 +1805,7 @@ const ITDashboard = () => {
         theme={theme}
         currentPage={currentPage}
         onNavigatePage={handleNavigatePage}
+        assetAssignmentFilter={assetAssignmentFilter}
         stockManagementSection={stockManagementSection}
         onNavigateStockSection={handleNavigateStockSection}
         notificationCount={notificationCount}
@@ -1837,10 +1842,12 @@ const ITDashboard = () => {
           onScanAsset={() => setIsAssetScannerOpen(true)}
         />
 
-        <main className="app-safe-bottom mx-auto max-w-[1440px] px-3 py-4 sm:px-6 lg:py-5">
+        <main className="app-safe-bottom w-full min-w-0 px-3 py-4 sm:px-6 lg:py-5">
           <ITDashboardPageRenderer
             currentPage={currentPage}
             onNavigatePage={handleNavigatePage}
+            assetAssignmentFilter={assetAssignmentFilter}
+            onAssetAssignmentFilterChange={setAssetAssignmentFilter}
             stockManagementSection={stockManagementSection}
             onStockManagementSectionChange={setStockManagementSection}
             theme={theme}

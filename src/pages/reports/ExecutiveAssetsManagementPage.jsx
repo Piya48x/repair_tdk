@@ -36,6 +36,8 @@ import {
   Trash2,
   Upload,
   UserRound,
+  UserRoundX,
+  UsersRound,
   X,
 } from "lucide-react";
 import * as XLSX from "xlsx";
@@ -46,12 +48,17 @@ import { useScopedI18n } from "../../i18n/useScopedI18n";
 import {
   deleteManagedR2Files,
   isManagedR2ObjectKey,
-  isTicketHistoryStorageEnabled,
   uploadManagedR2File,
 } from "../../services/ticketHistoryStorageService";
 import NotebookInventoryManagementPanel from "./NotebookInventoryManagementPanel";
 import AttachmentPreviewModal from "../work-notes/AttachmentPreviewModal";
 import { downloadAssetRegistryWorkbook } from "./assetRegistryExcelExport";
+import {
+  fetchActiveEmployeeDirectoryOptions,
+  resolveAssetEmployee,
+  setItAssetAssignment,
+} from "../it-dashboard/services/employeeAssetDirectoryService";
+import { DASHBOARD_PAGE_IDS } from "../it-dashboard/constants/dashboardPages";
 
 const EXECUTIVE_ASSETS_TRANSLATIONS = {
   th: {
@@ -230,7 +237,10 @@ const EXECUTIVE_ASSETS_TRANSLATIONS = {
       serial_number: "Serial Number",
       status: "Status / สถานะ",
       location: "Location / ที่ตั้ง",
+      department: "Department / แผนก",
+      assignment_type: "Assignment Type / ประเภทการถือครอง",
       owner_name: "Owner / ผู้ใช้งาน",
+      owner_employee_code: "Employee Code / รหัสพนักงาน",
       purchase_date: "Purchase Date",
       warranty_end_date: "Warranty End",
       notes: "Notes / หมายเหตุ",
@@ -476,7 +486,10 @@ const EXECUTIVE_ASSETS_TRANSLATIONS = {
       serial_number: "Serial number",
       status: "Status",
       location: "Location",
+      department: "Department",
+      assignment_type: "Assignment type",
       owner_name: "Owner",
+      owner_employee_code: "Employee code",
       purchase_date: "Purchase date",
       warranty_end_date: "Warranty end",
       notes: "Notes",
@@ -671,7 +684,10 @@ const DETAIL_FIELDS = [
   { key: "serial_number", label: "เลขซีเรียล" },
   { key: "status", label: "สถานะ" },
   { key: "location", label: "ตำแหน่งที่ตั้ง" },
+  { key: "department", label: "แผนก" },
+  { key: "assignment_type", label: "ประเภทการถือครอง" },
   { key: "owner_name", label: "ผู้ใช้งาน" },
+  { key: "owner_employee_code", label: "รหัสพนักงาน" },
   { key: "purchase_date", label: "วันที่ซื้อ" },
   { key: "warranty_end_date", label: "วันหมดประกัน" },
   { key: "notes", label: "หมายเหตุ" },
@@ -700,7 +716,10 @@ const EMPTY_FORM = {
   serial_number: "",
   status: "in_use",
   location: "",
+  department: "",
+  assignment_type: "stock",
   owner_name: "",
+  owner_employee_code: "",
   purchase_date: "",
   warranty_end_date: "",
   notes: "",
@@ -716,7 +735,10 @@ function getAssetFormData(item = {}) {
     serial_number: item.serial_number || "",
     status: normalizeStatus(item.status),
     location: item.location || "",
+    department: item.department || "",
+    assignment_type: item.assignment_type || (item.owner_employee_code ? "employee" : ""),
     owner_name: item.owner_name || "",
+    owner_employee_code: item.owner_employee_code || "",
     purchase_date: item.purchase_date || "",
     warranty_end_date: item.warranty_end_date || "",
     notes: item.notes || "",
@@ -1255,7 +1277,107 @@ function getLicenseStatusChipClass(status) {
   return "border-slate-200 bg-slate-50 text-slate-600";
 }
 
-export default function AssetsManagementWorkspace({ embedded = false, theme = "light" }) {
+const ASSIGNMENT_TYPE_OPTIONS = [
+  { value: "employee", label: "พนักงานประจำ", helper: "ผูกกับรหัสพนักงานและชื่อจาก HR", icon: UserRound },
+  { value: "shared", label: "ใช้ร่วมกัน", helper: "อุปกรณ์ส่วนกลางของแผนก", icon: UsersRound },
+  { value: "location", label: "ประจำสถานที่", helper: "เช่น PC หน้าไลน์ เครื่อง Show หรือห้องประชุม", icon: MapPin },
+  { value: "stock", label: "Stock / สำรอง", helper: "ยังไม่มีผู้ใช้งานประจำ", icon: PackageCheck },
+];
+
+function getAssignmentTypeLabel(asset) {
+  const value = asset?.assignment_type || (asset?.owner_employee_code ? "employee" : "");
+  return ASSIGNMENT_TYPE_OPTIONS.find((option) => option.value === value)?.label || "ยังไม่จัดประเภท";
+}
+
+function EmployeeOwnerAutocomplete({ employees, ownerName, ownerCode, disabled, inputClassName, onSelect, onClear }) {
+  const [query, setQuery] = useState(ownerName || "");
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => setQuery(ownerName || ""), [ownerName]);
+
+  const matches = useMemo(() => {
+    const normalized = normalizeText(query).toLowerCase();
+    return employees
+      .filter((employee) => !normalized || [employee.employee_code, employee.full_name, employee.english_name, employee.department]
+        .some((value) => normalizeText(value).toLowerCase().includes(normalized)))
+      .slice(0, 12);
+  }, [employees, query]);
+
+  return (
+    <div className="relative">
+      <div className="relative">
+        <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input
+          value={query}
+          disabled={disabled}
+          onFocus={() => setOpen(true)}
+          onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            if (ownerCode) onClear(event.target.value);
+            setOpen(true);
+          }}
+          className={`${inputClassName} pl-9 pr-10`}
+          placeholder="ค้นหารหัสหรือชื่อพนักงาน..."
+        />
+        {ownerCode && !disabled ? <button type="button" onClick={() => onClear()} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:bg-slate-100"><X size={15} /></button> : null}
+      </div>
+      {ownerCode ? <p className="mt-1 text-xs font-semibold text-emerald-700">เชื่อมกับรหัสพนักงาน {ownerCode}</p> : !disabled ? <p className="mt-1 text-xs text-amber-700">ต้องเลือกจากรายการ เพื่อบันทึกทั้งชื่อและรหัสพนักงาน</p> : null}
+      {open && !disabled ? (
+        <div className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
+          {matches.length ? matches.map((employee) => (
+            <button key={employee.id} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => { onSelect(employee); setQuery(employee.full_name); setOpen(false); }} className="flex w-full items-start gap-3 rounded-lg px-3 py-2 text-left hover:bg-blue-50">
+              <span className="mt-0.5 rounded-md bg-blue-50 px-2 py-1 font-mono text-xs font-black text-blue-700">{employee.employee_code}</span>
+              <span className="min-w-0"><strong className="block truncate text-sm text-slate-900">{employee.full_name}</strong><span className="block truncate text-xs text-slate-500">{employee.department || "ไม่ระบุแผนก"} · {employee.position || "ไม่ระบุตำแหน่ง"}</span></span>
+            </button>
+          )) : <p className="px-3 py-6 text-center text-sm text-slate-400">ไม่พบพนักงาน Active</p>}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function AssetAssignmentFields({ form, setForm, employees, inputClassName, readOnly = false, onOpenEmployee }) {
+  const assignmentType = form.assignment_type || "";
+  const updateType = (value) => setForm((previous) => ({
+    ...previous,
+    assignment_type: value,
+    owner_name: value === "employee" ? previous.owner_name : "",
+    owner_employee_code: value === "employee" ? previous.owner_employee_code : "",
+  }));
+  const selectedEmployee = employees.find((employee) => employee.employee_code === form.owner_employee_code);
+
+  return (
+    <section className="space-y-3 rounded-2xl border border-blue-100 bg-blue-50/50 p-3 sm:p-4">
+      <div><h3 className="text-sm font-black text-slate-900">การถือครองอุปกรณ์</h3><p className="mt-1 text-xs text-slate-500">เลือกตามการใช้งานจริง เพื่อไม่บังคับให้อุปกรณ์ทุกเครื่องต้องมีพนักงานประจำ</p></div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {ASSIGNMENT_TYPE_OPTIONS.map((option) => {
+          const Icon = option.icon;
+          const active = assignmentType === option.value;
+          return <button key={option.value} type="button" disabled={readOnly} onClick={() => updateType(option.value)} className={`flex items-start gap-2 rounded-xl border p-2.5 text-left transition ${active ? "border-blue-500 bg-white ring-2 ring-blue-100" : "border-slate-200 bg-white/70 hover:border-blue-300"} disabled:cursor-default`}><Icon size={17} className={active ? "mt-0.5 shrink-0 text-blue-600" : "mt-0.5 shrink-0 text-slate-400"} /><span><strong className="block text-xs text-slate-900">{option.label}</strong><span className="mt-0.5 block text-[10px] leading-4 text-slate-500">{option.helper}</span></span></button>;
+        })}
+      </div>
+      {!assignmentType ? <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">ข้อมูลเดิมรายการนี้ยังไม่ชัดเจน กรุณาเลือกประเภทการถือครองก่อนบันทึก</p> : null}
+      {assignmentType === "employee" ? (
+        <div>
+          <EmployeeOwnerAutocomplete employees={employees} ownerName={form.owner_name} ownerCode={form.owner_employee_code} disabled={readOnly} inputClassName={inputClassName} onClear={(nextName = "") => setForm((previous) => ({ ...previous, owner_name: nextName, owner_employee_code: "" }))} onSelect={(employee) => setForm((previous) => ({ ...previous, owner_name: employee.full_name, owner_employee_code: employee.employee_code, department: employee.department || previous.department, location: employee.work_location || previous.location }))} />
+          {form.owner_employee_code && onOpenEmployee ? <button type="button" onClick={() => onOpenEmployee(form.owner_employee_code)} className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:underline"><UserRound size={14} />เปิดรายละเอียดพนักงาน{selectedEmployee ? `: ${selectedEmployee.full_name}` : ""}<ChevronRight size={13} /></button> : null}
+        </div>
+      ) : null}
+      {assignmentType === "shared" ? <p className="rounded-xl bg-white px-3 py-2 text-xs text-slate-600">ใช้ช่อง “แผนก” เป็นหน่วยงานรับผิดชอบ และไม่ต้องระบุพนักงานประจำ</p> : null}
+      {assignmentType === "location" ? <p className="rounded-xl bg-white px-3 py-2 text-xs text-slate-600">ใช้ช่อง “สถานที่” ระบุไลน์ อาคาร ห้อง หรือจุด Show ที่ติดตั้งเครื่อง</p> : null}
+      {assignmentType === "stock" ? <p className="rounded-xl bg-white px-3 py-2 text-xs text-slate-600">อุปกรณ์จะไม่มีผู้ถือครอง จนกว่าจะมอบหมายให้พนักงานหรือสถานที่</p> : null}
+    </section>
+  );
+}
+
+export default function AssetsManagementWorkspace({
+  embedded = false,
+  theme = "light",
+  onNavigatePage,
+  initialAssignmentFilter = "all",
+  onAssignmentFilterChange,
+}) {
   const { language, tt } = useScopedI18n(EXECUTIVE_ASSETS_TRANSLATIONS);
   const fileInputRef = useRef(null);
   const licenseFileInputRef = useRef(null);
@@ -1271,6 +1393,8 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
   const [currentProfile, setCurrentProfile] = useState(null);
   const [canHardDelete, setCanHardDelete] = useState(false);
   const [assets, setAssets] = useState([]);
+  const [employeeDirectory, setEmployeeDirectory] = useState([]);
+  const [assignmentSchemaReady, setAssignmentSchemaReady] = useState(true);
   const [licenses, setLicenses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [licenseLoading, setLicenseLoading] = useState(true);
@@ -1295,6 +1419,7 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
   const [showArchivedLicenses, setShowArchivedLicenses] = useState(false);
   const [assetCategoryFilter, setAssetCategoryFilter] = useState("all");
   const [assetStatusFilter, setAssetStatusFilter] = useState("all");
+  const [assetAssignmentFilter, setAssetAssignmentFilter] = useState(initialAssignmentFilter || "all");
   const [assetQuickFilter, setAssetQuickFilter] = useState("all");
   const [licenseStatusFilter, setLicenseStatusFilter] = useState("all");
   const [licenseQuickFilter, setLicenseQuickFilter] = useState("all");
@@ -1310,6 +1435,11 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
   const [assetPreviewState, setAssetPreviewState] = useState({ attachments: [], initialIndex: 0 });
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [licenseFormData, setLicenseFormData] = useState(EMPTY_LICENSE_FORM);
+  const selectedAssetEmployeeMatch = useMemo(
+    () => resolveAssetEmployee(selectedAsset, employeeDirectory),
+    [employeeDirectory, selectedAsset],
+  );
+  const selectedAssetEmployee = selectedAssetEmployeeMatch?.employee || null;
   const locale = language === "th" ? "th-TH" : "en-US";
   const numberFormatter = useMemo(() => new Intl.NumberFormat(locale), [locale]);
   const formatNumber = useCallback(
@@ -1340,6 +1470,19 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
     () => Object.fromEntries(assetStatusOptions.map((item) => [item.value, item.label])),
     [assetStatusOptions],
   );
+
+  useEffect(() => {
+    setAssetAssignmentFilter(initialAssignmentFilter || "all");
+    if (initialAssignmentFilter && initialAssignmentFilter !== "all") {
+      setActiveSection("assets");
+      window.requestAnimationFrame(() => assetListRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+  }, [initialAssignmentFilter]);
+
+  const updateAssetAssignmentFilter = useCallback((value) => {
+    setAssetAssignmentFilter(value);
+    onAssignmentFilterChange?.(value);
+  }, [onAssignmentFilterChange]);
   const licenseStatusLabels = useMemo(
     () => Object.fromEntries(licenseStatusOptions.map((item) => [item.value, item.label])),
     [licenseStatusOptions],
@@ -1427,6 +1570,23 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
     }
   }, [tt]);
 
+  const loadEmployeeDirectory = useCallback(async () => {
+    try {
+      const [employees, assignmentCheck] = await Promise.all([
+        fetchActiveEmployeeDirectoryOptions(),
+        supabase.from("it_assets").select("assignment_type").limit(1),
+      ]);
+      setEmployeeDirectory(employees);
+      setAssignmentSchemaReady(!assignmentCheck.error);
+    } catch (error) {
+      console.warn("Load employee directory for asset assignment warning:", error);
+      setEmployeeDirectory([]);
+      if (["42P01", "42703", "PGRST204", "PGRST205"].includes(String(error?.code || "").toUpperCase())) {
+        setAssignmentSchemaReady(false);
+      }
+    }
+  }, []);
+
   const loadLicenses = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLicenseLoading(true);
     try {
@@ -1449,7 +1609,8 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
   useEffect(() => {
     void loadAssets();
     void loadLicenses();
-  }, [loadAssets, loadLicenses]);
+    void loadEmployeeDirectory();
+  }, [loadAssets, loadLicenses, loadEmployeeDirectory]);
 
   useEffect(() => {
     pendingAssetEvidenceRef.current = pendingAssetEvidence;
@@ -1515,6 +1676,12 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
     if (assetStatusFilter !== "all") {
       scopedAssets = scopedAssets.filter((item) => normalizeStatus(item?.status) === assetStatusFilter);
     }
+    if (assetAssignmentFilter !== "all") {
+      scopedAssets = scopedAssets.filter((item) => {
+        const type = item?.assignment_type || (item?.owner_employee_code ? "employee" : "");
+        return type === assetAssignmentFilter;
+      });
+    }
     if (assetQuickFilter === "usable") {
       scopedAssets = scopedAssets.filter((item) => !isAssetBrokenStatus(item?.status));
     } else if (assetQuickFilter === "issues") {
@@ -1548,7 +1715,7 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
       );
     }
     return [...matchedAssets].sort(sortByAssetCodeNatural);
-  }, [assets, searchQuery, showArchivedAssets, assetCategoryFilter, assetStatusFilter, assetQuickFilter]);
+  }, [assets, searchQuery, showArchivedAssets, assetCategoryFilter, assetStatusFilter, assetAssignmentFilter, assetQuickFilter]);
 
   const autoIncludedArchivedAssets = !showArchivedAssets && (
     Boolean(normalizeText(searchQuery)) ||
@@ -1827,38 +1994,14 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
     const attachmentRows = [];
     try {
       for (const [index, file] of safeFiles.entries()) {
-        const safeAssetTag = sanitizePathSegment(assetTag || assetId);
-        const safeName = sanitizePathSegment(file?.name || `asset-evidence-${Date.now()}.jpg`);
-        const fallbackPath = `assets/${safeAssetTag}/${Date.now()}_${index}_${safeName}`;
-        let filePath = fallbackPath;
-        let fileUrl = "";
-
-        if (isTicketHistoryStorageEnabled()) {
-          try {
-            const result = await uploadManagedR2File({
-              scope: "it-assets",
-              recordKey: assetId,
-              kind: "evidence",
-              file,
-            });
-            filePath = result.objectKey;
-            fileUrl = result.permanentUrl;
-          } catch (error) {
-            console.warn("R2 asset upload failed; using Supabase Storage fallback:", error);
-          }
-        }
-
-        if (!fileUrl) {
-          const { error: uploadError } = await supabase.storage
-            .from(ASSET_EVIDENCE_BUCKET)
-            .upload(fallbackPath, file, {
-              upsert: false,
-              contentType: file?.type || "image/jpeg",
-            });
-          if (uploadError) throw uploadError;
-          const { data } = supabase.storage.from(ASSET_EVIDENCE_BUCKET).getPublicUrl(fallbackPath);
-          fileUrl = normalizeText(data?.publicUrl);
-        }
+        const result = await uploadManagedR2File({
+          scope: "it-assets",
+          recordKey: assetId,
+          kind: "evidence",
+          file,
+        });
+        const filePath = result.objectKey;
+        const fileUrl = result.permanentUrl;
 
         uploadedPaths.push(filePath);
         attachmentRows.push({
@@ -1944,7 +2087,11 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
       serial_number: normalizeOptionalText(formData.serial_number),
       status: normalizeStatus(formData.status),
       location: normalizeOptionalText(formData.location),
-      owner_name: normalizeOptionalText(formData.owner_name),
+      department: normalizeOptionalText(formData.department),
+      assignment_type: normalizeOptionalText(formData.assignment_type),
+      owner_name: formData.assignment_type === "employee" ? normalizeOptionalText(formData.owner_name) : null,
+      owner_employee_code: formData.assignment_type === "employee" ? normalizeOptionalText(formData.owner_employee_code) : null,
+      owner_profile_id: null,
       purchase_date: normalizeDateValue(formData.purchase_date),
       warranty_end_date: normalizeDateValue(formData.warranty_end_date),
       notes: normalizeOptionalText(formData.notes),
@@ -1952,6 +2099,14 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
 
     if (!payload.asset_tag || !payload.asset_name) {
       toast.error(tt("toast.requireAsset"));
+      return;
+    }
+    if (!payload.assignment_type) {
+      toast.error("กรุณาเลือกประเภทการถือครองอุปกรณ์");
+      return;
+    }
+    if (payload.assignment_type === "employee" && !payload.owner_employee_code) {
+      toast.error("กรุณาเลือกพนักงานจากรายการค้นหา");
       return;
     }
 
@@ -2058,6 +2213,63 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
     setDetailEditMode(false);
     setDetailFormData(getAssetFormData(item));
     setSelectedAsset(item);
+    void loadEmployeeDirectory();
+  };
+
+  const handleOpenEmployeeDirectory = (employeeCode) => {
+    const code = normalizeText(employeeCode);
+    if (!code || !onNavigatePage) return;
+    window.sessionStorage.setItem("employeeAssetDirectoryFocusCode", code);
+    onNavigatePage(DASHBOARD_PAGE_IDS.EMPLOYEE_ASSET_DIRECTORY);
+  };
+
+  const handleUnassignSelectedAsset = async () => {
+    if (!selectedAsset?.id || detailSaving) return;
+    if (!window.confirm(`ยกเลิกการมอบหมาย ${selectedAsset.asset_tag} และเปลี่ยนเป็น Stock / พร้อมใช้?`)) return;
+    setDetailSaving(true);
+    try {
+      const data = await setItAssetAssignment(selectedAsset.id, "stock", null);
+      const savedAsset = normalizeAssetRecord({
+        ...selectedAsset,
+        ...data,
+        it_asset_attachments: getAssetEvidenceAttachments(selectedAsset),
+        it_asset_activity_logs: getAssetActivityLogs(selectedAsset),
+      });
+      setAssets((previous) => previous.map((item) => item.id === savedAsset.id ? savedAsset : item));
+      setSelectedAsset(savedAsset);
+      setDetailFormData(getAssetFormData(savedAsset));
+      toast.success("ยกเลิกการมอบหมายและย้ายอุปกรณ์เข้า Stock แล้ว");
+      await loadAssets({ silent: true });
+    } catch (error) {
+      console.error("Unassign asset error:", error);
+      toast.error(error?.message || "ยกเลิกการมอบหมายไม่สำเร็จ");
+    } finally {
+      setDetailSaving(false);
+    }
+  };
+
+  const handleConfirmResolvedEmployeeLink = async () => {
+    if (!selectedAsset?.id || !selectedAssetEmployee?.id || detailSaving) return;
+    setDetailSaving(true);
+    try {
+      const data = await setItAssetAssignment(selectedAsset.id, "employee", selectedAssetEmployee.id);
+      const savedAsset = normalizeAssetRecord({
+        ...selectedAsset,
+        ...data,
+        it_asset_attachments: getAssetEvidenceAttachments(selectedAsset),
+        it_asset_activity_logs: getAssetActivityLogs(selectedAsset),
+      });
+      setAssets((previous) => previous.map((item) => item.id === savedAsset.id ? savedAsset : item));
+      setSelectedAsset(savedAsset);
+      setDetailFormData(getAssetFormData(savedAsset));
+      toast.success(`เชื่อมอุปกรณ์กับ ${selectedAssetEmployee.full_name} แล้ว`);
+      await loadAssets({ silent: true });
+    } catch (error) {
+      console.error("Confirm resolved employee link error:", error);
+      toast.error(error?.message || "บันทึกการเชื่อมพนักงานไม่สำเร็จ");
+    } finally {
+      setDetailSaving(false);
+    }
   };
 
   const handleCloseAssetDetail = () => {
@@ -2152,7 +2364,11 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
       serial_number: normalizeOptionalText(detailFormData.serial_number),
       status: normalizeStatus(detailFormData.status),
       location: normalizeOptionalText(detailFormData.location),
-      owner_name: normalizeOptionalText(detailFormData.owner_name),
+      department: normalizeOptionalText(detailFormData.department),
+      assignment_type: normalizeOptionalText(detailFormData.assignment_type),
+      owner_name: detailFormData.assignment_type === "employee" ? normalizeOptionalText(detailFormData.owner_name) : null,
+      owner_employee_code: detailFormData.assignment_type === "employee" ? normalizeOptionalText(detailFormData.owner_employee_code) : null,
+      owner_profile_id: null,
       purchase_date: normalizeDateValue(detailFormData.purchase_date),
       warranty_end_date: normalizeDateValue(detailFormData.warranty_end_date),
       notes: normalizeOptionalText(detailFormData.notes),
@@ -2160,6 +2376,14 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
 
     if (!payload.asset_tag || !payload.asset_name) {
       toast.error(tt("toast.requireAsset"));
+      return;
+    }
+    if (!payload.assignment_type) {
+      toast.error("กรุณาเลือกประเภทการถือครองอุปกรณ์");
+      return;
+    }
+    if (payload.assignment_type === "employee" && !payload.owner_employee_code) {
+      toast.error("กรุณาเลือกพนักงานจากรายการค้นหา");
       return;
     }
 
@@ -2746,7 +2970,7 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
   return (
     <div
       className={embedded
-        ? `asset-management-workspace ${theme === "dark" ? "is-dark" : ""}`
+        ? `asset-management-workspace asset-operations-page ${theme === "dark" ? "is-dark" : ""}`
         : "min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8"}
     >
       <div className={embedded ? "space-y-3" : "mx-auto max-w-[1600px] space-y-4"}>
@@ -3094,9 +3318,12 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
                 </AssetFormField>
               </div>
 
-              <AssetFormField icon={UserRound} label={tt("assetFields.owner_name")}>
-                <input value={formData.owner_name} onChange={(event) => setFormData((prev) => ({ ...prev, owner_name: event.target.value }))} className={assetInputClass} placeholder={tt("assetFields.owner_name")} />
+              <AssetFormField icon={UsersRound} label="แผนกที่รับผิดชอบ">
+                <input value={formData.department} onChange={(event) => setFormData((prev) => ({ ...prev, department: event.target.value }))} className={assetInputClass} placeholder="เช่น PRODUCTION PRESS, IT, QC" />
               </AssetFormField>
+
+              <AssetAssignmentFields form={formData} setForm={setFormData} employees={employeeDirectory} inputClassName={assetInputClass} onOpenEmployee={handleOpenEmployeeDirectory} />
+              {!assignmentSchemaReady ? <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">กรุณารัน database/20261127_asset_assignment_management.sql ก่อนบันทึกประเภทการถือครอง</p> : null}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <AssetFormField icon={CalendarDays} label={tt("assetFields.purchase_date")}>
@@ -3259,7 +3486,7 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
             </div>
 
             <div className={`sticky ${assetStickyTopClass} z-30 border-b border-slate-200 bg-white px-3 py-2.5 shadow-[0_10px_24px_-22px_rgba(15,23,42,0.65)] sm:px-4`}>
-              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px] gap-1.5 lg:grid-cols-[minmax(240px,1fr)_160px_160px_auto] lg:gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px] gap-1.5 lg:grid-cols-[minmax(220px,1fr)_145px_145px_155px_auto] lg:gap-2">
                 <label className="relative col-span-3 block min-w-0 lg:col-span-1">
                   <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
@@ -3300,12 +3527,20 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
                     {assetStatusOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                   </select>
                 </label>
+                <label className="relative col-span-2 block min-w-0 lg:col-span-1">
+                  <UsersRound size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <select value={assetAssignmentFilter} onChange={(event) => updateAssetAssignmentFilter(event.target.value)} className={`${assetFilterInputClass} pl-8`} aria-label="กรองประเภทการถือครอง">
+                    <option value="all">การถือครองทั้งหมด</option>
+                    {ASSIGNMENT_TYPE_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                  </select>
+                </label>
                 <button
                   type="button"
                   onClick={() => {
                     setSearchQuery("");
                     setAssetCategoryFilter("all");
                     setAssetStatusFilter("all");
+                    updateAssetAssignmentFilter("all");
                     setAssetQuickFilter("all");
                     setShowArchivedAssets(false);
                   }}
@@ -3441,6 +3676,7 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
                         <div className="mt-1.5 flex flex-wrap gap-1">
                           <span className="rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[9px] font-bold text-slate-600">{item.asset_category || "-"}</span>
                           <span className={`rounded-full border px-1.5 py-0.5 text-[9px] font-bold ${getAssetStatusChipClass(item.status)}`}>{formatAssetStatusLabel(item.status, assetStatusLabels)}</span>
+                          <span className="rounded-full border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[9px] font-bold text-blue-700">{getAssignmentTypeLabel(item)}</span>
                           <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[9px] font-bold text-sky-700"><ImagePlus size={10} />{formatNumber(evidenceCount)}</span>
                         </div>
                         <div className="mt-2 grid grid-cols-2 gap-1.5 text-[11px] text-slate-500">
@@ -3544,7 +3780,7 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
                               </span>
                             </td>
                             <td className="px-1.5 py-2 text-slate-700">
-                              <div className="truncate font-semibold" title={item.owner_name || "-"}>{item.owner_name || "-"}</div>
+                              <div className="truncate font-semibold" title={item.owner_name || getAssignmentTypeLabel(item)}>{item.owner_name || getAssignmentTypeLabel(item)}</div>
                               <div className="truncate text-[10px] leading-4 text-slate-500" title={item.location || "-"}>{item.location || "-"}</div>
                             </td>
                             <td className="whitespace-nowrap px-1.5 py-2 text-[11px] text-slate-700">{formatDate(item.purchase_date, locale)}</td>
@@ -4115,6 +4351,47 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
               </div>
 
               <div className="p-4 sm:p-5">
+                {selectedAssetEmployee ? (
+                  <section className="mb-4 overflow-hidden rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50 via-white to-slate-50 p-4 shadow-sm">
+                    <div className="flex items-center gap-4">
+                      <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-white bg-blue-100 text-blue-500 shadow-md sm:h-24 sm:w-24">
+                        <UserRound size={34} />
+                        {selectedAssetEmployee?.photo_url ? (
+                          <img
+                            src={selectedAssetEmployee.photo_url}
+                            alt={selectedAssetEmployee.full_name || selectedAsset.owner_name || "พนักงานผู้ใช้อุปกรณ์"}
+                            className="absolute inset-0 h-full w-full object-cover"
+                            onError={(event) => { event.currentTarget.style.display = "none"; }}
+                          />
+                        ) : null}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-blue-600">ผู้ใช้งานอุปกรณ์ปัจจุบัน</p>
+                        <h4 className="mt-1 truncate text-lg font-black text-slate-900 sm:text-xl">{selectedAssetEmployee?.full_name || selectedAsset.owner_name || "ไม่พบชื่อพนักงาน"}</h4>
+                        {selectedAssetEmployee?.english_name ? <p className="truncate text-xs font-semibold text-slate-500">{selectedAssetEmployee.english_name}</p> : null}
+                        <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+                          <span className="rounded-lg border border-blue-200 bg-white px-2 py-1 font-mono font-black text-blue-700">{selectedAssetEmployee.employee_code}</span>
+                          <span className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-semibold text-slate-600">{selectedAssetEmployee?.department || selectedAsset.department || "ไม่ระบุแผนก"}</span>
+                          {selectedAssetEmployee?.position ? <span className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-semibold text-slate-600">{selectedAssetEmployee.position}</span> : null}
+                        </div>
+                        {!selectedAssetEmployeeMatch?.isPersisted ? (
+                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-semibold text-amber-800">
+                            <span>ตรวจพบพนักงานจาก {selectedAssetEmployeeMatch?.matchMethod === "asset_note" ? "EmpNo ในหมายเหตุ" : "ชื่อเดิมของอุปกรณ์"} แต่ยังไม่ได้บันทึกในช่องเชื่อมหลัก</span>
+                            <button
+                              type="button"
+                              onClick={handleConfirmResolvedEmployeeLink}
+                              disabled={detailSaving || !assignmentSchemaReady}
+                              className="rounded-lg bg-amber-600 px-2.5 py-1.5 font-bold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {detailSaving ? "กำลังบันทึก..." : "ยืนยันการเชื่อมคนนี้"}
+                            </button>
+                          </div>
+                        ) : null}
+                        {!selectedAssetEmployee?.photo_url ? <p className="mt-2 text-xs text-amber-700">ยังไม่มีรูปพนักงานในข้อมูล HR หรือโปรไฟล์</p> : null}
+                      </div>
+                    </div>
+                  </section>
+                ) : null}
                 <form
                   id="asset-detail-edit-form"
                   className={`rounded-2xl border p-4 transition-colors ${detailEditMode ? "border-blue-200 bg-blue-50/50 shadow-[0_12px_36px_-28px_rgba(37,99,235,0.55)]" : "border-slate-200 bg-slate-50/60"}`}
@@ -4149,9 +4426,11 @@ export default function AssetsManagementWorkspace({ embedded = false, theme = "l
                     <AssetFormField icon={MapPin} label={tt("assetFields.location")}>
                       <input value={detailFormData.location} onChange={(event) => setDetailFormData((prev) => ({ ...prev, location: event.target.value }))} className={detailAssetInputClass} readOnly={!detailEditMode} />
                     </AssetFormField>
-                    <AssetFormField icon={UserRound} label={tt("assetFields.owner_name")}>
-                      <input value={detailFormData.owner_name} onChange={(event) => setDetailFormData((prev) => ({ ...prev, owner_name: event.target.value }))} className={detailAssetInputClass} readOnly={!detailEditMode} />
+                    <AssetFormField icon={UsersRound} label="แผนกที่รับผิดชอบ">
+                      <input value={detailFormData.department} onChange={(event) => setDetailFormData((prev) => ({ ...prev, department: event.target.value }))} className={detailAssetInputClass} readOnly={!detailEditMode} />
                     </AssetFormField>
+                    <div className="sm:col-span-2"><AssetAssignmentFields form={detailFormData} setForm={setDetailFormData} employees={employeeDirectory} inputClassName={detailAssetInputClass} readOnly={!detailEditMode} onOpenEmployee={handleOpenEmployeeDirectory} /></div>
+                    {(selectedAsset.assignment_type === "employee" || selectedAsset.owner_employee_code) && selectedAsset.owner_employee_code && !detailEditMode ? <div className="flex flex-wrap gap-2 sm:col-span-2"><button type="button" onClick={() => handleOpenEmployeeDirectory(selectedAsset.owner_employee_code)} className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-50"><UserRound size={15} />เปิดรายละเอียดพนักงาน<ChevronRight size={14} /></button><button type="button" onClick={handleUnassignSelectedAsset} disabled={detailSaving} className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"><UserRoundX size={15} />ยกเลิกการมอบหมาย</button></div> : null}
                     <AssetFormField icon={CalendarDays} label={tt("assetFields.purchase_date")}>
                       <input type="date" value={detailFormData.purchase_date} onChange={(event) => setDetailFormData((prev) => ({ ...prev, purchase_date: event.target.value }))} className={detailAssetInputClass} readOnly={!detailEditMode} />
                     </AssetFormField>

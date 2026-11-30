@@ -13,6 +13,7 @@ import ITManagerReportPage from "./pages/reports/ITManagerReportPage.jsx";
 import ExecutiveReportPage from "./pages/reports/ExecutiveReportPage.jsx";
 import ExecutiveAssetOverviewPage from "./pages/reports/ExecutiveAssetOverviewPage.jsx";
 import ExecutiveNotebookApprovalsPage from "./pages/reports/ExecutiveNotebookApprovalsPage.jsx";
+import ExecutiveEmployeeAssetsPage from "./pages/reports/ExecutiveEmployeeAssetsPage.jsx";
 import GatepassReportPage from "./pages/reports/GatepassReportPage.jsx";
 import GatepassExecutiveOverviewPage from "./pages/reports/GatepassExecutiveOverviewPage.jsx";
 import GatepassCompanySummaryPage from "./pages/reports/GatepassCompanySummaryPage.jsx";
@@ -131,6 +132,11 @@ function AppInner() {
         <Route path="/reports/executive/assets-overview" element={
           <ProtectedRoute allowedRoles={REPORT_ROUTE_PERMISSIONS.executive}>
             <ExecutiveAssetOverviewPage />
+          </ProtectedRoute>
+        } />
+        <Route path="/reports/executive/employee-assets" element={
+          <ProtectedRoute allowedRoles={REPORT_ROUTE_PERMISSIONS.executive}>
+            <ExecutiveEmployeeAssetsPage />
           </ProtectedRoute>
         } />
         <Route path="/reports/gatepass" element={

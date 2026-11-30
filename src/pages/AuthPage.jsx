@@ -8,6 +8,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useScopedI18n } from "../i18n/useScopedI18n";
 import MessageAlert from "../components/MessageAlert";
+import { R2_FILE_SCOPES, uploadR2File } from "../services/ticketHistoryStorageService";
 import bgImage1 from "../assets/1.png";
 import bgImage2 from "../assets/14.png";
 import bgImage3 from "../assets/9.png";
@@ -330,13 +331,30 @@ export default function AuthPage() {
             employee_code: employeeCodeValue,
             department: regData.department,
             position: regData.position,
-            id_card_url: regData.idCardUrl,
           },
         },
       });
       if (error) throw error;
 
       if (signUpData?.user) {
+        if (!signUpData.session) {
+          throw new Error("กรุณายืนยันอีเมลและเข้าสู่ระบบก่อนอัปโหลดเอกสารยืนยันตัวตน");
+        }
+        const idCardUpload = await uploadR2File({
+          scope: R2_FILE_SCOPES.ID_CARDS,
+          recordKey: signUpData.user.id,
+          kind: "registration",
+          file: regData.idCardFile,
+        });
+        const idCardUrl = idCardUpload.permanentUrl;
+        const { error: metadataError } = await supabase.auth.updateUser({
+          data: {
+            ...(signUpData.user.user_metadata || {}),
+            id_card_url: idCardUrl,
+          },
+        });
+        if (metadataError) throw metadataError;
+
         const { error: upsertError } = await supabase.from("profiles").upsert({
           id: signUpData.user.id,
           email,
@@ -348,7 +366,7 @@ export default function AuthPage() {
           location: regData.location,
           department: regData.department,
           position: regData.position,
-          id_card_url: regData.idCardUrl,
+          id_card_url: idCardUrl,
           role: "user",
           is_active: true,
         });

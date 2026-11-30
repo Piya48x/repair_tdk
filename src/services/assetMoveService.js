@@ -1,6 +1,5 @@
 import { supabase } from "../lib/supabaseClient";
 import {
-  isTicketHistoryStorageEnabled,
   uploadManagedR2File,
 } from "./ticketHistoryStorageService";
 
@@ -74,48 +73,21 @@ export async function uploadAssetMoveEvidenceFiles(files, kind, userId) {
   const uploaded = [];
   const batchKey = `${safeUserId}-${Date.now()}`;
 
-  for (const [index, file] of safeFiles.entries()) {
-    const safeName = sanitizePathSegment(file.name || `${safeKind}_${Date.now()}.jpg`);
-    const path = `moves/${safeUserId}/${Date.now()}_${safeKind}_${index + 1}_${safeName}`;
-    let url = "";
-    let objectKey = null;
-    let storage = "supabase";
-
-    if (isTicketHistoryStorageEnabled()) {
-      try {
-        const result = await uploadManagedR2File({
-          scope: "asset-moves",
-          recordKey: batchKey,
-          kind: safeKind,
-          file,
-        });
-        url = result.permanentUrl;
-        objectKey = result.objectKey;
-        storage = "r2";
-      } catch (error) {
-        console.warn("R2 asset move upload failed; using Supabase Storage fallback:", error);
-      }
-    }
-
-    if (!url) {
-      const { error } = await supabase.storage
-        .from(ASSET_MOVE_EVIDENCE_BUCKET)
-        .upload(path, file, {
-          upsert: false,
-          contentType: file.type || "image/jpeg",
-        });
-      if (error) throw error;
-      const { data } = supabase.storage.from(ASSET_MOVE_EVIDENCE_BUCKET).getPublicUrl(path);
-      url = data?.publicUrl || "";
-    }
+  for (const file of safeFiles) {
+    const result = await uploadManagedR2File({
+      scope: "asset-moves",
+      recordKey: batchKey,
+      kind: safeKind,
+      file,
+    });
 
     uploaded.push({
-      url,
+      url: result.permanentUrl,
       name: normalizeAssetMoveText(file.name) || null,
       mimeType: normalizeAssetMoveText(file.type) || null,
       size: Number(file.size || 0) || null,
-      objectKey,
-      storage,
+      objectKey: result.objectKey,
+      storage: "r2",
     });
   }
 

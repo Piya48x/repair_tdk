@@ -52,6 +52,11 @@ returns:
   `it-assets`, `asset-audits`, and `asset-moves` scopes.
 - `DELETE /managed/files` removes files from those managed scopes by R2 object
   key.
+- `POST /files/upload` is the current authenticated upload endpoint. It stores
+  new chat, work-note, notebook-proof, pickup, identity, avatar, employee-photo,
+  stock, asset, audit, move, and IT-work files in R2 and writes a matching row
+  to `public.r2_file_objects` in Supabase.
+- `DELETE /files` removes an authorized R2 object and its metadata row.
 - `GET /file?...` serves an object only through a valid short-lived signature.
 - `GET /asset?...` serves a stable, signed capability URL used by the current UI.
 
@@ -62,3 +67,8 @@ VITE_TICKET_HISTORY_API_URL=https://ticket-history-api.YOUR_SUBDOMAIN.workers.de
 ```
 
 All write/sign endpoints require `Authorization: Bearer <Supabase access token>`.
+
+Before deploying this Worker version, run
+`database/20261127_r2_file_storage_metadata.sql` in the Supabase SQL Editor.
+The Worker deliberately deletes a newly uploaded R2 object when its metadata
+row cannot be recorded, so untracked files are not left behind.

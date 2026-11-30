@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { useScopedI18n } from "../i18n/useScopedI18n";
 import { supabase } from "../lib/supabaseClient";
+import { R2_FILE_SCOPES, uploadR2File } from "../services/ticketHistoryStorageService";
 
 const MESSAGE_LIMIT = 200;
 const PRESENCE_INTERVAL_MS = 30000;
@@ -962,18 +963,13 @@ export default function CentralChatDock({
   }, [editingGroupAvatarPreview, selectedMember, selectedRoomId, selectedRoomSummary?.group_avatar_url]);
 
   const uploadGroupAvatar = useCallback(async (file, roomId) => {
-    const safeRoomId = sanitizePathSegment(roomId || "group");
-    const safeName = sanitizePathSegment(file?.name || `group_${Date.now()}`);
-    const filePath = `group/profile/${safeRoomId}/${Date.now()}_${safeName}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from("chat-files")
-      .upload(filePath, file, { upsert: true });
-
-    if (uploadError) throw uploadError;
-
-    const { data } = supabase.storage.from("chat-files").getPublicUrl(filePath);
-    return data?.publicUrl || "";
+    const result = await uploadR2File({
+      scope: R2_FILE_SCOPES.CHAT_FILES,
+      recordKey: roomId,
+      kind: "group-avatar",
+      file,
+    });
+    return result.permanentUrl;
   }, []);
 
   const handleEditGroupAvatarSelection = useCallback((file) => {
@@ -1520,21 +1516,15 @@ export default function CentralChatDock({
     }
   }, [deletingGroup, editingGroupId, loadRoomSummaries, resetEditGroupForm, tt]);
 
-  const uploadAttachment = useCallback(async (file) => {
-    const safeUserId = sanitizePathSegment(currentUserId || "unknown");
-    const safeName = sanitizePathSegment(file?.name || `file_${Date.now()}`);
-    const folder = selectedMember?.is_group ? "group" : "direct";
-    const filePath = `${folder}/${safeUserId}/${Date.now()}_${safeName}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from("chat-files")
-      .upload(filePath, file, { upsert: false });
-
-    if (uploadError) throw uploadError;
-
-    const { data } = supabase.storage.from("chat-files").getPublicUrl(filePath);
-    return data?.publicUrl || "";
-  }, [currentUserId, selectedMember?.is_group]);
+  const uploadAttachment = useCallback(async (file, roomId) => {
+    const result = await uploadR2File({
+      scope: R2_FILE_SCOPES.CHAT_FILES,
+      recordKey: roomId,
+      kind: selectedMember?.is_group ? "group" : "direct",
+      file,
+    });
+    return result.permanentUrl;
+  }, [selectedMember?.is_group]);
 
   const handleIncomingFile = useCallback((file) => {
     if (!file) return;
@@ -1589,7 +1579,7 @@ export default function CentralChatDock({
       let messageType = "text";
 
       if (pendingFile) {
-        fileUrl = await uploadAttachment(pendingFile);
+        fileUrl = await uploadAttachment(pendingFile, roomId);
         fileName = pendingFile.name || null;
         fileMimeType = pendingFile.type || null;
         fileSize = pendingFile.size || null;
