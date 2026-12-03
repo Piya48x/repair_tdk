@@ -7,9 +7,12 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
+  ExternalLink,
   Gauge,
+  Globe2,
   HardDrive,
   LayoutDashboard,
+  MapPinned,
   PanelLeftClose,
   PanelLeftOpen,
   ShieldCheck,
@@ -138,6 +141,28 @@ function SidebarLink({ item, active, collapsed, onNavigate }) {
         <span className={`ml-2.5 min-w-0 flex-1 truncate ${collapsed ? "lg:hidden" : ""}`}>{item.label}</span>
         {active ? <span className={`h-1.5 w-1.5 shrink-0 rounded-full bg-[#2b59b0] ${collapsed ? "lg:hidden" : ""}`} /> : null}
       </Link>
+    </li>
+  );
+}
+
+function SidebarExternalLink({ item, collapsed, onNavigate }) {
+  const Icon = item.icon;
+  return (
+    <li>
+      <a
+        href={item.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={collapsed ? item.label : undefined}
+        onClick={onNavigate}
+        className={`group relative flex min-h-11 w-full items-center rounded-xl border border-transparent px-3 py-2 text-sm font-semibold text-slate-700 transition-all duration-200 hover:bg-[#f4f8ff] hover:text-[#16448d] ${collapsed ? "lg:justify-center lg:px-2.5" : ""}`}
+      >
+        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center text-slate-500 group-hover:text-[#2b59b0]">
+          <Icon size={17} strokeWidth={2.15} />
+        </span>
+        <span className={`ml-2.5 min-w-0 flex-1 truncate ${collapsed ? "lg:hidden" : ""}`}>{item.label}</span>
+        <ExternalLink size={13} className={`shrink-0 text-slate-400 group-hover:text-[#2b59b0] ${collapsed ? "lg:hidden" : ""}`} aria-hidden="true" />
+      </a>
     </li>
   );
 }
@@ -291,6 +316,11 @@ export default function ReportsSidebar({
     { key: "notebook", label: tt("nav.notebook"), to: "/reports/executive/notebook-approvals", icon: ClipboardCheck, visible: canAccessRoute(currentRole, REPORT_ROUTE_PERMISSIONS.notebookApprovals) || location.pathname === "/reports/executive/notebook-approvals" },
   ].filter((item) => item.visible), [currentRole, location.pathname, tt]);
 
+  const externalItems = [
+    { key: "map-layout", label: "Map Layout", href: "https://map3dtdk.vercel.app/", icon: MapPinned },
+    { key: "website", label: "Website", href: "https://cheerful-pudding-d128cc.netlify.app", icon: Globe2 },
+  ];
+
   const isActive = (item) => {
     if (item.to === "/reports") return location.pathname === "/reports";
     if (item.to === "/reports/executive") return location.pathname === "/reports/executive";
@@ -361,6 +391,9 @@ export default function ReportsSidebar({
                 />
               ) : null}
               {reportItems.map((item) => <SidebarLink key={item.key} item={item} active={isActive(item)} collapsed={sidebarCollapsed} onNavigate={() => setSidebarOpen(false)} />)}
+            </SidebarSection>
+            <SidebarSection label="Links" collapsed={sidebarCollapsed}>
+              {externalItems.map((item) => <SidebarExternalLink key={item.key} item={item} collapsed={sidebarCollapsed} onNavigate={() => setSidebarOpen(false)} />)}
             </SidebarSection>
           </nav>
 

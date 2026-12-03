@@ -24,7 +24,6 @@ import {
   Monitor,
   PackageCheck,
   Printer,
-  RefreshCw,
   Search,
   ShieldCheck,
   TicketCheck,
@@ -47,7 +46,7 @@ import {
 } from "recharts";
 import { useI18n } from "../../i18n/LanguageProvider";
 import { getReportLocale } from "./reportLocale";
-import ReportPageHero from "./ReportPageHero";
+import FactoryOverviewMap from "./FactoryOverviewMap";
 
 const COPY = {
   th: {
@@ -1073,24 +1072,18 @@ export default function ExecutiveDashboard({ data, onRefresh, loading }) {
 
   return (
     <div className="space-y-4">
-      <ReportPageHero
-        eyebrow={copy.heroBadge}
-        title={copy.heroTitle}
-        description={copy.heroDescription}
-        status={`${copy.updated}: ${formatDateTime(data?.generatedAt, locale)}`}
-        compact
-        action={(
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={loading}
-            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-blue-700 px-3.5 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
-            {copy.refresh}
-          </button>
-        )}
-      />
+      <div className="h-0 overflow-visible">
+        <FactoryOverviewMap
+          reportData={data}
+          eyebrow={copy.heroBadge}
+          title={copy.heroTitle}
+          description={copy.heroDescription}
+          updatedText={`${copy.updated}: ${formatDateTime(data?.generatedAt, locale)}`}
+          refreshLabel={copy.refresh}
+          onRefresh={onRefresh}
+          loading={loading}
+        />
+      </div>
 
       <nav aria-label={copy.heroTitle} className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_4px_18px_rgba(15,23,42,0.04)]">
         <div className="flex min-w-max items-center gap-1">

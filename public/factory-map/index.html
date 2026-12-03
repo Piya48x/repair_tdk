@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="th" class="report-embed">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>TDK Factory 3D Overview</title>
+    <style>
+      html.report-embed body > #tdk-factory-map-root > header.panel,
+      html.report-embed body > #tdk-factory-map-root > .viewer-controls,
+      html.report-embed body > #tdk-factory-map-root > .hint,
+      html.report-embed body > #tdk-factory-map-root > .info,
+      html.report-embed body > #tdk-factory-map-root > #reference-tools {
+        display: none !important;
+      }
+
+      html.report-embed body > #tdk-factory-map-root > #viewport {
+        inset: 0 !important;
+      }
+
+      html.report-embed body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        pointer-events: none;
+        box-shadow: inset 0 0 80px rgba(15, 23, 42, 0.12);
+      }
+
+      .tdk-css2d-layer {
+        position: fixed;
+        inset: 0;
+        z-index: 45;
+        overflow: hidden;
+        pointer-events: none;
+      }
+
+      .tdk-zone-marker {
+        appearance: none !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        right: auto !important;
+        bottom: auto !important;
+        display: inline-flex !important;
+        align-items: center;
+        gap: 7px;
+        width: max-content !important;
+        max-width: none !important;
+        min-height: 32px;
+        margin: 0 !important;
+        padding: 6px 10px 6px 7px;
+        border: 1px solid rgba(255,255,255,.92);
+        border-radius: 999px;
+        background: rgba(255,255,255,.93);
+        box-shadow: 0 10px 28px rgba(15,23,42,.22);
+        color: #0f172a;
+        font: 800 11px/1.1 "Segoe UI", Tahoma, sans-serif;
+        white-space: nowrap;
+        pointer-events: auto;
+        cursor: pointer;
+        user-select: none;
+        opacity: 1;
+        text-transform: none;
+        transition: opacity .2s ease, scale .2s ease, border-color .2s ease;
+        will-change: transform;
+      }
+
+      .tdk-zone-marker > span:last-child {
+        display: inline !important;
+        width: auto !important;
+        max-width: none !important;
+      }
+
+      .tdk-zone-marker:hover,
+      .tdk-zone-marker[data-active="true"] {
+        scale: 1.06;
+        border-color: rgba(37,99,235,.34);
+      }
+
+      .tdk-zone-marker[data-edge="true"] { opacity: .78; }
+      .tdk-zone-marker__dot {
+        position: relative;
+        width: 12px;
+        height: 12px;
+        flex: 0 0 12px;
+        border: 2px solid #fff;
+        border-radius: 50%;
+        box-shadow: 0 0 0 3px rgba(148,163,184,.2);
+      }
+      .tdk-zone-marker.status-green .tdk-zone-marker__dot { background:#10b981; box-shadow:0 0 0 3px rgba(16,185,129,.2); }
+      .tdk-zone-marker.status-yellow .tdk-zone-marker__dot { background:#f59e0b; box-shadow:0 0 0 3px rgba(245,158,11,.22); }
+      .tdk-zone-marker.status-red .tdk-zone-marker__dot { background:#ef4444; box-shadow:0 0 0 3px rgba(239,68,68,.2); }
+      .tdk-zone-marker[data-active="true"] .tdk-zone-marker__dot::after {
+        content:"";
+        position:absolute;
+        inset:-7px;
+        border:2px solid currentColor;
+        border-radius:50%;
+        opacity:.55;
+        animation:tdk-zone-pulse 1.4s ease-out infinite;
+      }
+      .tdk-zone-marker.status-green { color:#047857; }
+      .tdk-zone-marker.status-yellow { color:#b45309; }
+      .tdk-zone-marker.status-red { color:#b91c1c; }
+      @keyframes tdk-zone-pulse { from { transform:scale(.55); opacity:.7; } to { transform:scale(1.45); opacity:0; } }
+    </style>
+    <script>
+      (() => {
+        const params = new URLSearchParams(window.location.search);
+        const embedded = params.get("embed") !== "0";
+        document.documentElement.classList.toggle("report-embed", embedded);
+        window.TDK_VIEWER_ONLY = true;
+        const zoneDefinitions = {
+          main_office: { label: "Main Office", objectId: "main_office", position: [-3, 15, 69], clearance: 3, view: "office", status: "green" },
+          production: { label: "Production", objectId: "doke1_west", position: [23, 28, 4], clearance: 3, view: "factory", status: "yellow" },
+          gate: { label: "Gate", position: [21, 4, 150], clearance: 0, view: "gate", status: "red" },
+        };
+        let zoneLabels = null;
+        let activeZoneId = "main_office";
+
+        const notifyParent = (type, detail = {}) => {
+          if (window.parent === window) return;
+          window.parent.postMessage(
+            { source: "tdk-factory-map", type, ...detail },
+            window.location.origin,
+          );
+        };
+
+        const setActiveZone = (zoneId) => {
+          if (!zoneDefinitions[zoneId]) return;
+          activeZoneId = zoneId;
+          zoneLabels?.entries.forEach((entry, id) => {
+            entry.element.dataset.active = String(id === zoneId);
+          });
+        };
+
+        const focusZone = (zoneId, { moveCamera = false, notify = false } = {}) => {
+          const zone = zoneDefinitions[zoneId];
+          if (!zone) return;
+          setActiveZone(zoneId);
+          if (moveCamera) window.TDK_FACTORY_MAP?.setView?.(zone.view);
+          if (notify) notifyParent("zone-selected", { zoneId });
+        };
+
+        const createZoneLabels = (map) => {
+          const layer = document.createElement("div");
+          layer.className = "tdk-css2d-layer";
+          layer.setAttribute("aria-label", "Factory zone markers");
+          document.body.appendChild(layer);
+
+          const Vector3 = map.getCamera().position.constructor;
+          const projected = new Vector3();
+          const entries = new Map();
+
+          const getRoofAnchor = (object, clearance = 3) => {
+            const bounds = {
+              minX: Infinity,
+              minY: Infinity,
+              minZ: Infinity,
+              maxX: -Infinity,
+              maxY: -Infinity,
+              maxZ: -Infinity,
+            };
+            const corner = new Vector3();
+            object.updateWorldMatrix?.(true, true);
+            object.traverse?.((node) => {
+              const geometry = node.geometry;
+              if (!geometry) return;
+              geometry.computeBoundingBox?.();
+              const box = geometry.boundingBox;
+              if (!box) return;
+              [box.min.x, box.max.x].forEach((x) => {
+                [box.min.y, box.max.y].forEach((y) => {
+                  [box.min.z, box.max.z].forEach((z) => {
+                    corner.set(x, y, z);
+                    node.localToWorld(corner);
+                    bounds.minX = Math.min(bounds.minX, corner.x);
+                    bounds.minY = Math.min(bounds.minY, corner.y);
+                    bounds.minZ = Math.min(bounds.minZ, corner.z);
+                    bounds.maxX = Math.max(bounds.maxX, corner.x);
+                    bounds.maxY = Math.max(bounds.maxY, corner.y);
+                    bounds.maxZ = Math.max(bounds.maxZ, corner.z);
+                  });
+                });
+              });
+            });
+            if (Number.isFinite(bounds.minX)) {
+              return new Vector3(
+                (bounds.minX + bounds.maxX) / 2,
+                bounds.maxY + clearance,
+                (bounds.minZ + bounds.maxZ) / 2,
+              );
+            }
+            const fallback = new Vector3();
+            object.getWorldPosition(fallback);
+            fallback.y += clearance;
+            return fallback;
+          };
+
+          class CSS2DRenderer {
+            constructor(container) {
+              this.domElement = container;
+              this.width = window.innerWidth;
+              this.height = window.innerHeight;
+              this.safeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+            }
+            setSize(width, height) {
+              this.width = Math.max(1, Number(width) || window.innerWidth);
+              this.height = Math.max(1, Number(height) || window.innerHeight);
+              this.domElement.style.width = `${this.width}px`;
+              this.domElement.style.height = `${this.height}px`;
+            }
+            setSafeInsets(insets = {}) {
+              this.safeInsets = {
+                top: Math.max(0, Number(insets.top) || 0),
+                right: Math.max(0, Number(insets.right) || 0),
+                bottom: Math.max(0, Number(insets.bottom) || 0),
+                left: Math.max(0, Number(insets.left) || 0),
+              };
+            }
+            add(id, position, element) {
+              this.domElement.appendChild(element);
+              entries.set(id, { position, element });
+            }
+            render(camera) {
+              const width = this.width;
+              const height = this.height;
+              const paddingX = 72;
+              const paddingY = 54;
+              entries.forEach((entry) => {
+                projected.copy(entry.position);
+                projected.project(camera);
+                const rawX = (projected.x * .5 + .5) * width;
+                const rawY = (-projected.y * .5 + .5) * height;
+                const minX = Math.max(paddingX, this.safeInsets.left + paddingX);
+                const maxX = Math.min(width - paddingX, width - this.safeInsets.right - paddingX);
+                const minY = Math.max(paddingY, this.safeInsets.top + 38);
+                const maxY = Math.min(height - paddingY, height - this.safeInsets.bottom);
+                const x = Math.max(minX, Math.min(maxX, rawX));
+                const y = Math.max(minY, Math.min(maxY, rawY));
+                const edge = rawX !== x || rawY !== y || projected.z < -1 || projected.z > 1;
+                entry.element.dataset.edge = String(edge);
+                entry.element.style.transform = `translate(-50%,-100%) translate(${x}px,${y}px)`;
+              });
+            }
+          }
+
+          const renderer = new CSS2DRenderer(layer);
+          renderer.setSize(window.innerWidth, window.innerHeight);
+          const findSceneObject = (objectId) => {
+            const direct = map.getObject?.(objectId);
+            if (direct) return direct;
+            let match = null;
+            map.scene?.traverse?.((node) => {
+              if (match) return;
+              const editorId = node.userData?.editor?.id;
+              const runtimeId = node.userData?.id;
+              if (editorId === objectId || runtimeId === objectId || node.name === objectId) match = node;
+            });
+            return match;
+          };
+          Object.entries(zoneDefinitions).forEach(([id, zone]) => {
+            const object = zone.objectId ? findSceneObject(zone.objectId) : null;
+            const position = zone.position
+              ? new Vector3(...zone.position)
+              : object
+                ? getRoofAnchor(object, zone.clearance)
+                : null;
+            if (!position) return;
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = `tdk-zone-marker status-${zone.status}`;
+            button.dataset.zoneId = id;
+            button.dataset.active = String(id === activeZoneId);
+            button.setAttribute("aria-label", `Focus ${zone.label}`);
+            button.innerHTML = `<span class="tdk-zone-marker__dot"></span><span>${zone.label}</span>`;
+            button.addEventListener("click", (event) => {
+              event.stopPropagation();
+              focusZone(id, { moveCamera: true, notify: true });
+            });
+            renderer.add(id, position, button);
+          });
+
+          let frameId = 0;
+          const render = () => {
+            renderer.render(map.getCamera());
+            frameId = window.requestAnimationFrame(render);
+          };
+          render();
+          return { renderer, entries, destroy: () => { window.cancelAnimationFrame(frameId); layer.remove(); } };
+        };
+
+        window.addEventListener("tdk-factory-map-ready", () => {
+          const map = window.TDK_FACTORY_MAP;
+          if (map?.views?.aerial) map.views.aerial.fov = 60;
+          map?.setView?.("aerial", { animate: false });
+          map?.setActivity?.(true);
+          zoneLabels = createZoneLabels(map);
+          notifyParent("ready");
+        });
+
+        document.addEventListener("pointerdown", () => {
+          const controls = window.TDK_FACTORY_MAP?.controls;
+          if (controls?.autoRotate) controls.autoRotate = false;
+          notifyParent("interaction");
+        }, { passive: true });
+
+        window.addEventListener("message", (event) => {
+          if (event.origin !== window.location.origin || event.source !== window.parent) return;
+          const message = event.data;
+          if (message?.source !== "management-reports" || message.type !== "command") return;
+
+          const map = window.TDK_FACTORY_MAP;
+          if (!map) return;
+
+          if (message.command === "view") map.setView?.(message.value);
+          if (message.command === "environment") map.setEnvironment?.(message.value);
+          if (message.command === "autoRotate") {
+            const payload = typeof message.value === "boolean"
+              ? { enabled: message.value }
+              : (message.value || {});
+            if (map.controls) {
+              map.controls.autoRotate = Boolean(payload.enabled);
+              map.controls.autoRotateSpeed = Math.max(.15, Math.min(2, Number(payload.speed) || .55));
+              map.controls.update?.();
+            }
+          }
+          if (message.command === "resize") {
+            const width = Math.max(1, Number(message.value?.width) || window.innerWidth);
+            const height = Math.max(1, Number(message.value?.height) || window.innerHeight);
+            const camera = map.getCamera?.();
+            map.renderer?.setSize?.(width, height, false);
+            if (camera?.isPerspectiveCamera) camera.aspect = width / height;
+            camera?.updateProjectionMatrix?.();
+            zoneLabels?.renderer?.setSize?.(width, height);
+            zoneLabels?.renderer?.setSafeInsets?.(message.value?.safeInsets);
+            map.controls?.update?.();
+          }
+          if (message.command === "presentation") {
+            if (message.value) map.startPresentation?.({ fullscreen: false });
+            else map.stopPresentation?.({ exitFullscreen: false });
+          }
+          if (message.command === "focusZone") {
+            const payload = typeof message.value === "string" ? { zoneId: message.value } : (message.value || {});
+            focusZone(payload.zoneId, { moveCamera: Boolean(payload.moveCamera), notify: false });
+          }
+          if (message.command === "zoneStatuses" && message.value) {
+            Object.entries(message.value).forEach(([zoneId, status]) => {
+              const zone = zoneDefinitions[zoneId];
+              const entry = zoneLabels?.entries.get(zoneId);
+              if (!zone || !entry || !["green", "yellow", "red"].includes(status)) return;
+              entry.element.classList.remove(`status-${zone.status}`);
+              zone.status = status;
+              entry.element.classList.add(`status-${status}`);
+            });
+          }
+        });
+
+        window.addEventListener("error", () => notifyParent("error"));
+      })();
+    </script>
+  </head>
+  <body>
+    <script src="./tdk-factory-map.js"></script>
+  </body>
+</html>

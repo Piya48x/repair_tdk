@@ -155,17 +155,17 @@ function EmployeeLifecycleModal({ employee, action, onClose, onSaved }) {
   const labelClass = "space-y-1.5 text-sm font-bold text-slate-700";
 
   return (
-    <div className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm">
-      <form onSubmit={handleSubmit} className="max-h-[94vh] w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <header className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4">
+    <div className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-950/70 p-2.5 backdrop-blur-sm sm:p-4">
+      <form onSubmit={handleSubmit} className="flex max-h-[calc(100dvh-1.25rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:max-h-[94vh]">
+        <header className="flex items-start justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4">
           <div className="flex gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><ActionIcon size={22} /></span>
-            <div><h2 className="text-lg font-black text-slate-950">{meta.title}</h2><p className="mt-1 text-sm text-slate-500">{meta.description}</p></div>
+            <div><h2 className="text-base font-black text-slate-950 sm:text-lg">{meta.title}</h2><p className="mt-1 line-clamp-2 text-xs text-slate-500 sm:text-sm">{meta.description}</p></div>
           </div>
           <button type="button" onClick={onClose} className="rounded-xl p-2 text-slate-400 hover:bg-slate-200"><X size={20} /></button>
         </header>
 
-        <div className="max-h-[calc(94vh-150px)] space-y-5 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
           <section className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
             <EmployeeAvatar employee={employee} className="h-12 w-12" />
             <div><p className="font-black text-slate-950">{employee.full_name}</p><p className="text-xs text-slate-500">{employee.employee_code} · {employee.department || "ไม่ระบุแผนก"}</p></div>
@@ -215,7 +215,7 @@ function EmployeeLifecycleModal({ employee, action, onClose, onSaved }) {
           <label className={labelClass}><span>หมายเหตุ / เลขเอกสารอ้างอิง</span><textarea rows="3" value={form.notes} onChange={(event) => setField("notes", event.target.value)} className={`${inputClass} resize-none`} /></label>
         </div>
 
-        <footer className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4"><button type="button" onClick={onClose} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700">ยกเลิก</button><button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-black text-white hover:bg-blue-700 disabled:opacity-50">{saving ? <RefreshCw size={17} className="animate-spin" /> : <CheckCircle2 size={17} />}ยืนยันบันทึก</button></footer>
+        <footer className="grid grid-cols-2 gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:flex sm:justify-end sm:px-5 sm:py-4"><button type="button" onClick={onClose} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700">ยกเลิก</button><button type="submit" disabled={saving} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-black text-white hover:bg-blue-700 disabled:opacity-50 sm:px-5">{saving ? <RefreshCw size={17} className="animate-spin" /> : <CheckCircle2 size={17} />}ยืนยันบันทึก</button></footer>
       </form>
     </div>
   );
@@ -265,9 +265,9 @@ function AssetAssignmentModal({ employee, onClose, onSaved }) {
   const typeLabels = { employee: "พนักงาน", shared: "ใช้ร่วมกัน", location: "ประจำสถานที่", stock: "Stock" };
 
   return (
-    <div className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm">
-      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <header className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4"><div><h2 className="text-lg font-black text-slate-950">มอบหมาย / โอนอุปกรณ์</h2><p className="mt-1 text-sm text-slate-500">เลือกอุปกรณ์ให้ {employee.full_name} ({employee.employee_code})</p></div><button type="button" onClick={onClose} className="rounded-xl p-2 text-slate-400 hover:bg-slate-200"><X size={20} /></button></header>
+    <div className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-950/70 p-2.5 backdrop-blur-sm sm:p-4">
+      <div className="flex max-h-[calc(100dvh-1.25rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:max-h-[92vh]">
+        <header className="flex items-start justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4"><div className="min-w-0"><h2 className="text-base font-black text-slate-950 sm:text-lg">มอบหมาย / โอนอุปกรณ์</h2><p className="mt-1 truncate text-xs text-slate-500 sm:text-sm">เลือกอุปกรณ์ให้ {employee.full_name} ({employee.employee_code})</p></div><button type="button" onClick={onClose} className="shrink-0 rounded-xl p-2 text-slate-400 hover:bg-slate-200"><X size={20} /></button></header>
         <div className="border-b border-slate-200 p-4"><label className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3"><Search size={17} className="text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ค้นหา Asset Code, Serial, ชื่ออุปกรณ์ หรือสถานที่..." className="min-w-0 flex-1 py-2.5 text-sm outline-none" /></label></div>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {loading ? <div className="py-16 text-center text-slate-500"><RefreshCw className="mx-auto mb-2 animate-spin" />กำลังโหลดอุปกรณ์...</div> : filteredAssets.length ? <div className="space-y-2">{filteredAssets.map((asset) => {
@@ -303,25 +303,25 @@ function DetailModal({ employee, onClose, navigate, onChanged, lifecycleReady, a
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/65 p-3 backdrop-blur-sm">
-      <div className="max-h-[94vh] w-full max-w-5xl overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <header className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4">
-          <div className="flex min-w-0 items-center gap-4">
-            <EmployeeAvatar employee={employee} className="h-20 w-20" textClassName="text-2xl" />
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/65 p-2.5 backdrop-blur-sm sm:p-4">
+      <div className="flex max-h-[calc(100dvh-1.25rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:max-h-[94vh]">
+        <header className="flex items-start justify-between gap-2.5 border-b border-slate-200 bg-slate-50 px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <EmployeeAvatar employee={employee} className="h-14 w-14 sm:h-20 sm:w-20" textClassName="text-lg sm:text-2xl" />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-xl font-black text-slate-950">{employee.full_name}</h2>
+                <h2 className="max-w-full truncate text-base font-black text-slate-950 sm:text-xl">{employee.full_name}</h2>
                 <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-black text-blue-700">{employee.employee_code}</span>
                 <span className={`rounded-full px-2.5 py-1 text-xs font-black ${cleanText(employee.employment_status).toLowerCase() === "active" ? "bg-emerald-50 text-emerald-700" : "bg-slate-200 text-slate-600"}`}>{employee.employment_status || "Active"}</span>
               </div>
-              <p className="mt-1 text-sm font-semibold text-slate-600">{employee.position || "ไม่ระบุตำแหน่ง"}</p>
-              <p className="mt-1 text-sm text-slate-500">{employee.department || "ไม่ระบุแผนก"} · {employee.employment_type || "ไม่ระบุประเภท"}{employee.work_location ? ` · ${employee.work_location}` : ""}</p>
+              <p className="mt-1 truncate text-xs font-semibold text-slate-600 sm:text-sm">{employee.position || "ไม่ระบุตำแหน่ง"}</p>
+              <p className="mt-1 line-clamp-1 text-xs text-slate-500 sm:text-sm">{employee.department || "ไม่ระบุแผนก"} · {employee.employment_type || "ไม่ระบุประเภท"}{employee.work_location ? ` · ${employee.work_location}` : ""}</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="rounded-xl p-2 text-slate-400 hover:bg-slate-200" aria-label="ปิด"><X size={20} /></button>
         </header>
 
-        <div className="max-h-[calc(94vh-116px)] overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
           <section className="mb-5 rounded-2xl border border-blue-200 bg-blue-50/60 p-4">
             <div className="mb-3"><h3 className="font-black text-slate-950">จัดการสถานะพนักงาน</h3><p className="mt-1 text-xs text-slate-500">ทุกการเปลี่ยนแปลงจะถูกบันทึกเป็นประวัติ และรายการอุปกรณ์จะเปลี่ยนเฉพาะที่เลือก</p></div>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -352,12 +352,12 @@ function DetailModal({ employee, onClose, navigate, onChanged, lifecycleReady, a
                     key={asset.id}
                     type="button"
                     onClick={() => navigate(`/asset-qr/${encodeURIComponent(asset.asset_tag)}`)}
-                    className="flex gap-4 rounded-2xl border border-slate-200 p-4 text-left transition hover:border-blue-300 hover:bg-blue-50/40"
+                    className="flex gap-3 rounded-2xl border border-slate-200 p-3 text-left transition hover:border-blue-300 hover:bg-blue-50/40 sm:gap-4 sm:p-4"
                   >
                     {image ? (
-                      <img src={image} alt={asset.asset_name} className="h-20 w-20 shrink-0 rounded-xl border border-slate-200 object-cover" />
+                      <img src={image} alt={asset.asset_name} className="h-14 w-14 shrink-0 rounded-xl border border-slate-200 object-cover sm:h-20 sm:w-20" />
                     ) : (
-                      <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500">{assetIcon(asset.asset_category, 30)}</span>
+                      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500 sm:h-20 sm:w-20">{assetIcon(asset.asset_category, 26)}</span>
                     )}
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2">
@@ -478,9 +478,19 @@ export default function EmployeeAssetDirectoryPage({ theme = "light" }) {
   useEffect(() => { setPage(1); }, [assetFilter, department, employmentStatus, employmentType, search]);
 
   const totalPages = Math.max(1, Math.ceil(filteredEmployees.length / PAGE_SIZE));
-  const visibleEmployees = filteredEmployees.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const safePage = Math.min(page, totalPages);
+  const visibleEmployees = filteredEmployees.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
   const assignedEmployees = employees.filter((employee) => employee.assets.length > 0).length;
   const assignedAssets = new Set(employees.flatMap((employee) => employee.assets.map((asset) => asset.id))).size;
+  const hasActiveFilters = Boolean(search || department || employmentType || assetFilter || employmentStatus !== "Active");
+
+  const resetFilters = () => {
+    setSearch("");
+    setDepartment("");
+    setEmploymentType("");
+    setEmploymentStatus("Active");
+    setAssetFilter("");
+  };
 
   const handleImportFile = async (event) => {
     const file = event.target.files?.[0];
@@ -522,21 +532,23 @@ export default function EmployeeAssetDirectoryPage({ theme = "light" }) {
 
   return (
     <div className={`asset-operations-page min-h-full ${isDark ? "is-dark" : ""} ${shell}`}>
-      <section className={`rounded-2xl border px-5 py-5 ${isDark ? "border-blue-900/60 bg-blue-950/30" : "border-[#bfd7f6] bg-[#eef5ff]"}`}>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <span className={`rounded-2xl p-3 ${isDark ? "bg-blue-500/15 text-blue-300" : "bg-blue-50 text-blue-700"}`}><UsersRound size={28} /></span>
-            <div>
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-blue-500">People & Assigned Assets</p>
-            <h1 className="text-2xl font-black">พนักงานปัจจุบันและอุปกรณ์ IT</h1>
-            <p className={`mt-1 text-sm ${muted}`}>ค้นหาพนักงาน แล้วดู PC, Notebook, Monitor และอุปกรณ์ที่ผูกอยู่ในทะเบียนสินทรัพย์</p>
+      <section className={`relative overflow-hidden rounded-2xl border shadow-sm ${isDark ? "border-blue-900/60 bg-slate-900/80" : "border-blue-200 bg-white"}`}>
+        <div className="h-1 bg-gradient-to-r from-blue-800 via-blue-600 to-cyan-400" />
+        <div className={`absolute inset-x-0 top-1 h-24 opacity-70 ${isDark ? "bg-gradient-to-b from-blue-950/70 to-transparent" : "bg-gradient-to-b from-blue-50 to-transparent"}`} />
+        <div className="relative flex flex-col gap-5 px-4 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl sm:h-12 sm:w-12 sm:rounded-2xl ${isDark ? "bg-blue-500/15 text-blue-300 ring-1 ring-blue-400/20" : "bg-blue-50 text-blue-700 ring-1 ring-blue-100"}`}><UsersRound size={24} /></span>
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-blue-500 sm:text-xs">People &amp; Assigned Assets</p>
+              <h1 className="mt-1 text-xl font-black tracking-tight sm:text-2xl">พนักงานปัจจุบันและอุปกรณ์ IT</h1>
+              <p className={`mt-1 max-w-2xl text-xs leading-5 sm:text-sm ${muted}`}>ค้นหาพนักงาน แล้วดู PC, Notebook, Monitor และอุปกรณ์ที่ผูกอยู่ในทะเบียนสินทรัพย์</p>
             </div>
           </div>
-          <div className="flex gap-2">
-            <button type="button" onClick={() => void loadData()} disabled={loading || importing} className={`rounded-xl border p-2.5 ${input}`} title="รีเฟรช"><RefreshCw size={18} className={loading ? "animate-spin" : ""} /></button>
-            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={!schemaReady || importing} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-black text-white hover:bg-blue-700 disabled:opacity-50">
+          <div className="flex w-full items-center gap-2 sm:w-auto sm:justify-end">
+            <button type="button" onClick={() => void loadData()} disabled={loading || importing} className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition hover:border-blue-300 hover:text-blue-600 disabled:opacity-50 ${input}`} title="รีเฟรช" aria-label="รีเฟรชข้อมูล"><RefreshCw size={18} className={loading ? "animate-spin" : ""} /></button>
+            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={!schemaReady || importing} className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 text-xs font-black text-white shadow-sm transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 disabled:opacity-50 sm:flex-none sm:px-4 sm:text-sm">
               {importing ? <RefreshCw size={17} className="animate-spin" /> : <Upload size={17} />}
-              {importing ? progressLabel : "นำเข้า/อัปเดตไฟล์ HR"}
+              <span className="truncate">{importing ? progressLabel : "นำเข้า/อัปเดตไฟล์ HR"}</span>
             </button>
             <input ref={fileInputRef} type="file" accept=".xlsx" className="hidden" onChange={handleImportFile} />
           </div>
@@ -565,17 +577,21 @@ export default function EmployeeAssetDirectoryPage({ theme = "light" }) {
         </section>
       ) : null}
 
-      <section className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
         {[
           { label: "พนักงาน Active", value: employees.filter((employee) => cleanText(employee.employment_status).toLowerCase() === "active").length, icon: UsersRound, color: "text-blue-600 bg-blue-50" },
           { label: "มีอุปกรณ์", value: assignedEmployees, icon: CheckCircle2, color: "text-emerald-600 bg-emerald-50" },
           { label: "อุปกรณ์ที่จับคู่", value: assignedAssets, icon: HardDrive, color: "text-violet-600 bg-violet-50" },
           { label: "ทะเบียนที่ยังจับคู่ไม่ได้", value: unmatchedAssets.length, icon: AlertCircle, color: "text-amber-600 bg-amber-50" },
-        ].map((item) => <div key={item.label} className={`rounded-2xl border p-4 ${panel}`}><div className="flex items-center justify-between"><div><p className={`text-xs font-bold ${muted}`}>{item.label}</p><p className="mt-1 text-2xl font-black">{item.value.toLocaleString()}</p></div><span className={`rounded-xl p-3 ${item.color}`}><item.icon size={22} /></span></div></div>)}
+        ].map((item) => <div key={item.label} className={`min-w-0 rounded-2xl border p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:p-4 ${panel}`}><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className={`text-[10px] font-bold leading-4 sm:text-xs ${muted}`}>{item.label}</p><p className="mt-1 text-xl font-black sm:text-2xl">{item.value.toLocaleString()}</p></div><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11 ${item.color}`}><item.icon size={20} /></span></div></div>)}
       </section>
 
-      <section className={`mt-4 rounded-2xl border p-4 ${panel}`}>
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_1.5fr]">
+      <section className={`mt-4 rounded-2xl border p-3 shadow-sm sm:p-4 ${panel}`}>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div><h2 className="text-sm font-black">ค้นหาและกรองพนักงาน</h2><p className={`mt-0.5 text-xs ${muted}`}>พบ {filteredEmployees.length.toLocaleString()} จาก {employees.length.toLocaleString()} คน</p></div>
+          {hasActiveFilters ? <button type="button" onClick={resetFilters} className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition hover:border-blue-300 hover:text-blue-600 ${input}`}><X size={14} />ล้างตัวกรอง</button> : null}
+        </div>
+        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_1.5fr]">
           <select value={department} onChange={(event) => setDepartment(event.target.value)} className={`rounded-xl border px-3 py-2.5 text-sm font-semibold outline-none focus:border-blue-500 ${input}`}><option value="">ทุกแผนก</option>{filterOptions.departments.map((value) => <option key={value}>{value}</option>)}</select>
           <select value={employmentType} onChange={(event) => setEmploymentType(event.target.value)} className={`rounded-xl border px-3 py-2.5 text-sm font-semibold outline-none focus:border-blue-500 ${input}`}><option value="">ทุกประเภท</option>{filterOptions.employmentTypes.map((value) => <option key={value}>{value}</option>)}</select>
           <select value={employmentStatus} onChange={(event) => setEmploymentStatus(event.target.value)} className={`rounded-xl border px-3 py-2.5 text-sm font-semibold outline-none focus:border-blue-500 ${input}`}><option value="">ทุกสถานะพนักงาน</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select>
@@ -585,8 +601,50 @@ export default function EmployeeAssetDirectoryPage({ theme = "light" }) {
       </section>
 
       <section className={`mt-4 overflow-hidden rounded-2xl border ${panel}`}>
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
+        <div className="divide-y divide-slate-100 lg:hidden">
+          {loading ? (
+            <div className={`px-4 py-16 text-center ${muted}`}><RefreshCw className="mx-auto mb-2 animate-spin" />กำลังโหลดข้อมูล...</div>
+          ) : visibleEmployees.length ? visibleEmployees.map((employee) => (
+            <button
+              key={employee.id}
+              type="button"
+              onClick={() => setSelectedEmployee(employee)}
+              className={`group block w-full p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 ${isDark ? "border-slate-800 hover:bg-slate-800/60" : "border-slate-100 hover:bg-blue-50/60"}`}
+            >
+              <span className="flex min-w-0 items-start gap-3">
+                <EmployeeAvatar employee={employee} className="h-12 w-12" textClassName="text-base" />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-start justify-between gap-2">
+                    <span className="min-w-0">
+                      <strong className="block truncate text-sm font-black">{employee.full_name}</strong>
+                      {employee.english_name ? <small className={`mt-0.5 block truncate text-xs ${muted}`}>{employee.english_name}</small> : null}
+                    </span>
+                    <span className="shrink-0 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 font-mono text-[10px] font-black text-blue-700">{employee.employee_code}</span>
+                  </span>
+
+                  <span className="mt-3 grid grid-cols-2 gap-2">
+                    <span className={`min-w-0 rounded-xl p-2.5 ${isDark ? "bg-slate-800" : "bg-slate-50"}`}>
+                      <small className={`block text-[9px] font-black uppercase tracking-wider ${muted}`}>แผนก / ตำแหน่ง</small>
+                      <span className="mt-1 block truncate text-xs font-bold">{employee.department || "ไม่ระบุแผนก"}</span>
+                      <small className={`mt-0.5 block truncate text-[11px] ${muted}`}>{employee.position || "ไม่ระบุตำแหน่ง"}</small>
+                    </span>
+                    <span className={`min-w-0 rounded-xl p-2.5 ${isDark ? "bg-slate-800" : "bg-slate-50"}`}>
+                      <small className={`block text-[9px] font-black uppercase tracking-wider ${muted}`}>ประเภท / อุปกรณ์</small>
+                      <span className="mt-1 block truncate text-xs font-bold">{employee.employment_type || "-"}</span>
+                      <small className={`mt-0.5 inline-flex items-center gap-1 text-[11px] font-bold ${employee.assets.length ? "text-emerald-600" : muted}`}><HardDrive size={12} />{employee.assets.length} รายการ</small>
+                    </span>
+                  </span>
+                </span>
+              </span>
+              <span className="mt-3 flex items-center justify-end gap-1 text-xs font-bold text-blue-600">ดูรายละเอียด <ChevronRight size={14} className="transition group-hover:translate-x-0.5" /></span>
+            </button>
+          )) : (
+            <div className={`px-4 py-16 text-center ${muted}`}><UserRound className="mx-auto mb-2 text-slate-300" size={34} />ไม่พบพนักงานตามตัวกรอง</div>
+          )}
+        </div>
+
+        <div className="hidden overflow-x-auto lg:block">
+          <table className="min-w-[920px] text-sm">
             <thead className={isDark ? "bg-slate-800 text-slate-300" : "bg-slate-50 text-slate-600"}><tr><th className="px-4 py-3 text-left">รูป</th><th className="px-4 py-3 text-left">รหัส</th><th className="px-4 py-3 text-left">ชื่อ</th><th className="px-4 py-3 text-left">แผนก / ตำแหน่ง</th><th className="px-4 py-3 text-left">ประเภท</th><th className="px-4 py-3 text-center">อุปกรณ์</th></tr></thead>
             <tbody className={isDark ? "divide-y divide-slate-800" : "divide-y divide-slate-100"}>
               {loading ? <tr><td colSpan="6" className={`px-4 py-16 text-center ${muted}`}><RefreshCw className="mx-auto mb-2 animate-spin" />กำลังโหลดข้อมูล...</td></tr> : visibleEmployees.length ? visibleEmployees.map((employee) => (
@@ -604,8 +662,8 @@ export default function EmployeeAssetDirectoryPage({ theme = "light" }) {
         </div>
 
         <footer className={`flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 ${isDark ? "border-slate-800" : "border-slate-200"}`}>
-          <p className={`text-sm ${muted}`}>แสดง {visibleEmployees.length} จาก {filteredEmployees.length.toLocaleString()} คน</p>
-          <div className="flex items-center gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className={`rounded-lg border p-2 disabled:opacity-40 ${input}`}><ChevronLeft size={16} /></button><span className="text-sm font-bold">หน้า {page}/{totalPages}</span><button type="button" disabled={page >= totalPages} onClick={() => setPage((value) => Math.min(totalPages, value + 1))} className={`rounded-lg border p-2 disabled:opacity-40 ${input}`}><ChevronRight size={16} /></button></div>
+          <p className={`text-xs sm:text-sm ${muted}`}>แสดง {visibleEmployees.length} จาก {filteredEmployees.length.toLocaleString()} คน</p>
+          <div className="flex items-center gap-2"><button type="button" aria-label="หน้าก่อนหน้า" disabled={safePage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className={`rounded-lg border p-2 disabled:opacity-40 ${input}`}><ChevronLeft size={16} /></button><span className="min-w-16 text-center text-xs font-bold sm:text-sm">หน้า {safePage}/{totalPages}</span><button type="button" aria-label="หน้าถัดไป" disabled={safePage >= totalPages} onClick={() => setPage((value) => Math.min(totalPages, value + 1))} className={`rounded-lg border p-2 disabled:opacity-40 ${input}`}><ChevronRight size={16} /></button></div>
         </footer>
       </section>
 
