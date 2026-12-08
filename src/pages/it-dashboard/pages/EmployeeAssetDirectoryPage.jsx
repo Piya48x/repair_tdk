@@ -591,12 +591,12 @@ export default function EmployeeAssetDirectoryPage({ theme = "light" }) {
           <div><h2 className="text-sm font-black">ค้นหาและกรองพนักงาน</h2><p className={`mt-0.5 text-xs ${muted}`}>พบ {filteredEmployees.length.toLocaleString()} จาก {employees.length.toLocaleString()} คน</p></div>
           {hasActiveFilters ? <button type="button" onClick={resetFilters} className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition hover:border-blue-300 hover:text-blue-600 ${input}`}><X size={14} />ล้างตัวกรอง</button> : null}
         </div>
-        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_1.5fr]">
-          <select value={department} onChange={(event) => setDepartment(event.target.value)} className={`rounded-xl border px-3 py-2.5 text-sm font-semibold outline-none focus:border-blue-500 ${input}`}><option value="">ทุกแผนก</option>{filterOptions.departments.map((value) => <option key={value}>{value}</option>)}</select>
-          <select value={employmentType} onChange={(event) => setEmploymentType(event.target.value)} className={`rounded-xl border px-3 py-2.5 text-sm font-semibold outline-none focus:border-blue-500 ${input}`}><option value="">ทุกประเภท</option>{filterOptions.employmentTypes.map((value) => <option key={value}>{value}</option>)}</select>
-          <select value={employmentStatus} onChange={(event) => setEmploymentStatus(event.target.value)} className={`rounded-xl border px-3 py-2.5 text-sm font-semibold outline-none focus:border-blue-500 ${input}`}><option value="">ทุกสถานะพนักงาน</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select>
-          <select value={assetFilter} onChange={(event) => setAssetFilter(event.target.value)} className={`rounded-xl border px-3 py-2.5 text-sm font-semibold outline-none focus:border-blue-500 ${input}`}><option value="">สถานะอุปกรณ์ทั้งหมด</option><option value="assigned">มีอุปกรณ์</option><option value="unassigned">ยังไม่มีอุปกรณ์</option></select>
-          <label className={`flex items-center gap-2 rounded-xl border px-3 ${input}`}><Search size={17} className="text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ค้นหาชื่อ รหัสพนักงาน Asset Code หรือ Serial..." className="min-w-0 flex-1 bg-transparent py-2.5 text-sm outline-none" /></label>
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(18rem,1.5fr)]">
+          <select value={department} onChange={(event) => setDepartment(event.target.value)} className={`min-w-0 rounded-xl border px-3 py-2.5 text-sm font-semibold outline-none focus:border-blue-500 ${input}`}><option value="">ทุกแผนก</option>{filterOptions.departments.map((value) => <option key={value}>{value}</option>)}</select>
+          <select value={employmentType} onChange={(event) => setEmploymentType(event.target.value)} className={`min-w-0 rounded-xl border px-3 py-2.5 text-sm font-semibold outline-none focus:border-blue-500 ${input}`}><option value="">ทุกประเภท</option>{filterOptions.employmentTypes.map((value) => <option key={value}>{value}</option>)}</select>
+          <select value={employmentStatus} onChange={(event) => setEmploymentStatus(event.target.value)} className={`min-w-0 rounded-xl border px-3 py-2.5 text-sm font-semibold outline-none focus:border-blue-500 ${input}`}><option value="">ทุกสถานะพนักงาน</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select>
+          <select value={assetFilter} onChange={(event) => setAssetFilter(event.target.value)} className={`min-w-0 rounded-xl border px-3 py-2.5 text-sm font-semibold outline-none focus:border-blue-500 ${input}`}><option value="">สถานะอุปกรณ์ทั้งหมด</option><option value="assigned">มีอุปกรณ์</option><option value="unassigned">ยังไม่มีอุปกรณ์</option></select>
+          <label className={`flex min-w-0 items-center gap-2 rounded-xl border px-3 sm:col-span-2 lg:col-span-4 2xl:col-span-1 ${input}`}><Search size={17} className="shrink-0 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ค้นหาชื่อ รหัสพนักงาน Asset Code หรือ Serial..." className="min-w-0 flex-1 bg-transparent py-2.5 text-sm outline-none" /></label>
         </div>
       </section>
 
@@ -644,7 +644,7 @@ export default function EmployeeAssetDirectoryPage({ theme = "light" }) {
         </div>
 
         <div className="hidden overflow-x-auto lg:block">
-          <table className="min-w-[920px] text-sm">
+          <table className="w-full min-w-[920px] text-sm">
             <thead className={isDark ? "bg-slate-800 text-slate-300" : "bg-slate-50 text-slate-600"}><tr><th className="px-4 py-3 text-left">รูป</th><th className="px-4 py-3 text-left">รหัส</th><th className="px-4 py-3 text-left">ชื่อ</th><th className="px-4 py-3 text-left">แผนก / ตำแหน่ง</th><th className="px-4 py-3 text-left">ประเภท</th><th className="px-4 py-3 text-center">อุปกรณ์</th></tr></thead>
             <tbody className={isDark ? "divide-y divide-slate-800" : "divide-y divide-slate-100"}>
               {loading ? <tr><td colSpan="6" className={`px-4 py-16 text-center ${muted}`}><RefreshCw className="mx-auto mb-2 animate-spin" />กำลังโหลดข้อมูล...</td></tr> : visibleEmployees.length ? visibleEmployees.map((employee) => (

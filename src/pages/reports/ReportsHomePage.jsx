@@ -1027,7 +1027,7 @@ export default function ReportsHomePage() {
   const [overviewData, setOverviewData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [period, setPeriod] = useState("180");
+  const [period, setPeriod] = useState("365");
   const [selectedMetric, setSelectedMetric] = useState(null);
   const [metricDetailPage, setMetricDetailPage] = useState(1);
   const { language, tt } = useScopedI18n(REPORTS_HOME_TRANSLATIONS);
@@ -1082,6 +1082,34 @@ export default function ReportsHomePage() {
     if (identityReady && canSeeOperations) {
       void loadOverview();
     }
+  }, [canSeeOperations, identityReady, loadOverview]);
+
+  useEffect(() => {
+    if (!identityReady || !canSeeOperations) return undefined;
+
+    let refreshTimer = 0;
+    const refreshLatestCounts = () => {
+      window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => {
+        void loadOverview();
+      }, 250);
+    };
+    const handleWindowFocus = () => refreshLatestCounts();
+    const ticketChannel = supabase
+      .channel("reports-home-latest-ticket-counts")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "tickets" },
+        refreshLatestCounts,
+      )
+      .subscribe();
+
+    window.addEventListener("focus", handleWindowFocus);
+    return () => {
+      window.clearTimeout(refreshTimer);
+      window.removeEventListener("focus", handleWindowFocus);
+      supabase.removeChannel(ticketChannel);
+    };
   }, [canSeeOperations, identityReady, loadOverview]);
 
   const formatter = useMemo(() => new Intl.NumberFormat(language === "ko" ? "ko-KR" : language === "en" ? "en-US" : "th-TH"), [language]);

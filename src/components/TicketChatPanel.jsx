@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useScopedI18n } from "../i18n/useScopedI18n";
 import { supabase } from "../lib/supabaseClient";
+import { hasRegisteredPushNotifications } from "../services/pushNotificationService";
 import {
   requireTicketHistoryStorage,
   uploadTicketHistoryFile,
@@ -547,6 +548,7 @@ export default function TicketChatPanel({ ticket, currentUser, embedded = false 
     (message) => {
       if (typeof window === "undefined" || typeof Notification === "undefined") return;
       if (Notification.permission !== "granted") return;
+      if (hasRegisteredPushNotifications()) return;
       if (document.visibilityState === "visible" && isAtBottomRef.current) return;
 
       const senderName = message?.sender_name || tt("newMessage");

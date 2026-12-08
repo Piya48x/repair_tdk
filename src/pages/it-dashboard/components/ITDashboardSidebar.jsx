@@ -11,6 +11,7 @@ import {
   History,
   KeyRound,
   Laptop,
+  Megaphone,
   Package,
   MapPin,
   PanelLeftClose,
@@ -71,6 +72,7 @@ const SIDEBAR_TRANSLATIONS = {
       gatepassDailyReport: "รายงานรถเข้า-ออกประจำวัน",
       gatepassRegistry: "ทะเบียนรถ TDK APPROVED",
       settings: "ตั้งค่า",
+      announcements: "จัดการประกาศ IT",
     },
   },
   en: {
@@ -115,6 +117,7 @@ const SIDEBAR_TRANSLATIONS = {
       gatepassDailyReport: "Daily vehicle In-Out report",
       gatepassRegistry: "TDK APPROVED vehicle registry",
       settings: "Settings",
+      announcements: "IT announcements",
     },
   },
   ko: {
@@ -159,6 +162,7 @@ const SIDEBAR_TRANSLATIONS = {
       gatepassDailyReport: "일일 차량 입출차 보고서",
       gatepassRegistry: "TDK APPROVED 차량 원장",
       settings: "설정",
+      announcements: "IT 공지 관리",
     },
   },
 };
@@ -332,6 +336,7 @@ const ITDashboardSidebar = ({
   sidebarCollapsed,
   setSidebarCollapsed,
   theme = "light",
+  currentUserRole,
   currentPage,
   onNavigatePage,
   assetAssignmentFilter = "all",
@@ -434,12 +439,13 @@ const ITDashboardSidebar = ({
   ], [notebookNotificationCount, notificationCount, serviceRequestNotificationCount, tt]);
 
   const managementItems = useMemo(() => [
+    ...(["admin", "it_support"].includes(currentUserRole) ? [{ id: DASHBOARD_PAGE_IDS.ANNOUNCEMENTS, label: tt("nav.announcements"), icon: Megaphone }] : []),
     { id: "ASSET_MANAGEMENT_GROUP", label: tt("nav.assetManagementGroup"), icon: HardDrive, group: "assets" },
     { id: DASHBOARD_PAGE_IDS.CALENDAR, label: tt("nav.calendar"), icon: CalendarDays },
     { id: DASHBOARD_PAGE_IDS.REPORTS, label: tt("nav.reports"), icon: BarChart3 },
     { id: "GATEPASS_MANAGEMENT_GROUP", label: tt("nav.gatepassManagement"), icon: CarFront, group: "gatepass" },
     { id: DASHBOARD_PAGE_IDS.SETTINGS, label: tt("nav.settings"), icon: Settings },
-  ], [tt]);
+  ], [tt, currentUserRole]);
 
   useEffect(() => {
     if ([

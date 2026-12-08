@@ -6,6 +6,8 @@ import { formatFileSize, isImageAttachment } from "../../../services/workNotesSe
 import { IT_STOCK_CATALOG, IT_STOCK_CATEGORY_OPTIONS, findStockCatalogItem } from "../constants/stockCatalog";
 import StockProcurementImportButton from "../components/StockProcurementImportButton";
 import DashboardSummaryGrid from "../components/DashboardSummaryGrid";
+import StockIssueCard from "../components/StockIssueCard";
+import StockIssueHistoryCard from "../components/StockIssueHistoryCard";
 import { STOCK_ATTACHMENT_MAX_SIZE, deleteStockItem, isStockPermissionDenied, isStockSchemaError, issueStockItem, loadProfileDirectory, loadStockIssueLogs, loadStockItems, saveStockItem } from "../services/stockManagementService";
 
 const NUMBER_FORMATTER = new Intl.NumberFormat("th-TH");
@@ -182,7 +184,7 @@ export default function StockManagementPage({ theme, uiTheme, currentUser, stock
   const [stockSearchQuery, setStockSearchQuery] = useState("");
   const [stockFilter, setStockFilter] = useState("ALL");
   const [stockEntryDateFilter, setStockEntryDateFilter] = useState("");
-  const [stockViewMode, setStockViewMode] = useState("list");
+  const [stockViewMode, setStockViewMode] = useState("grid");
   const [receiveViewMode, setReceiveViewMode] = useState("grid");
   const [historyViewMode, setHistoryViewMode] = useState("list");
   const [historyStockItemId, setHistoryStockItemId] = useState("");
@@ -937,15 +939,16 @@ export default function StockManagementPage({ theme, uiTheme, currentUser, stock
 
       {showIssuePage ? (
         <section className="mt-4">
-          <article className={`rounded-lg border p-4 ${uiTheme.surfaceCard}`}>
+          <article className={`rounded-2xl border p-4 sm:p-5 ${uiTheme.surfaceCard}`}>
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <h3 className={`text-sm font-semibold ${theme === "dark" ? "text-slate-100" : "text-slate-900"}`}>บันทึกการเบิกแบบ walk-in</h3>
-                <p className={`mt-1 text-xs ${theme === "dark" ? "text-slate-400" : "text-slate-500"}`}>เปิด popup เพื่อค้นหาผู้เบิก เลือก stock และแนบรูปหลักฐานก่อนบันทึก</p>
+                <p className="mb-1 text-xs font-bold text-blue-500">WALK-IN • เบิกอุปกรณ์ IT</p>
+                <h3 className={`text-lg font-bold ${theme === "dark" ? "text-slate-100" : "text-slate-900"}`}>เลือกอุปกรณ์ แล้วเริ่มเบิกได้เลย</h3>
+                <p className={`mt-1 text-sm ${theme === "dark" ? "text-slate-400" : "text-slate-500"}`}>1. เลือกอุปกรณ์ด้านล่าง → 2. ระบุผู้เบิกและจำนวน → 3. ลงชื่อยืนยันรับ</p>
               </div>
-              <button type="button" onClick={handleOpenIssueModal} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">
+              <button type="button" onClick={handleOpenIssueModal} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#2b59b0] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#244a95]">
                 <Plus size={14} />
-                บันทึกเบิก walk-in
+                สร้างรายการเบิก
               </button>
             </div>
           </article>
@@ -1129,20 +1132,20 @@ export default function StockManagementPage({ theme, uiTheme, currentUser, stock
         </div>
       ) : null}
       {showStockList ? (
-        <section className={`mt-4 rounded-lg border p-4 ${uiTheme.surfaceCard}`}>
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <section className={`mt-4 rounded-2xl border p-4 sm:p-5 ${uiTheme.surfaceCard}`}>
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2 xl:items-center">
             <div>
               <h3 className={`text-sm font-semibold ${theme === "dark" ? "text-slate-100" : "text-slate-900"}`}>{showIssuePage ? "รายการ stock สำหรับเลือกเบิก" : "รายการ stock สำหรับแก้ไข/ตรวจ lot"}</h3>
-              <p className={`mt-1 text-xs ${theme === "dark" ? "text-slate-400" : "text-slate-500"}`}>{showIssuePage ? "หน้านี้แสดง action เบิกออกเท่านั้น เพื่อไม่ปนกับงานรับเข้า" : "หน้านี้แสดง action แก้ไขเท่านั้น เพื่อไม่ปนกับงานเบิก"}</p>
+              <p className={`mt-1 text-xs ${theme === "dark" ? "text-slate-400" : "text-slate-500"}`}>{showIssuePage ? `พบ ${formatQuantity(filteredStockItems.length)} รายการ • เลือกดูรูปและยอดคงเหลือก่อนเบิก` : `พบ ${formatQuantity(filteredStockItems.length)} lot / SKU • ตรวจยอดคงเหลือ เลขอ้างอิง และแก้ไขข้อมูลจากการ์ด`}</p>
             </div>
             <div className="relative min-w-0 flex-1">
               <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input value={stockSearchQuery} onChange={(event) => setStockSearchQuery(event.target.value)} placeholder="ค้นหารหัส stock, lot, รหัสอ้างอิง, ชื่ออุปกรณ์, ยี่ห้อ, ที่เก็บ, PR/PO" className={`w-full rounded-lg border py-2.5 pl-9 pr-3 text-sm ${uiTheme.searchInputMobile}`} />
+              <input value={stockSearchQuery} onChange={(event) => setStockSearchQuery(event.target.value)} aria-label="ค้นหาอุปกรณ์ใน stock" placeholder="ค้นหาชื่ออุปกรณ์ รหัส ยี่ห้อ หรือที่เก็บ..." className={`w-full rounded-lg border py-2.5 pl-9 pr-3 text-sm ${uiTheme.searchInputMobile}`} />
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 xl:col-span-2">
               {showReceivePage ? (
                 <>
-                  <button type="button" onClick={handleOpenReceiveModal} className="inline-flex items-center gap-2 rounded-lg bg-[#2b59b0] px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-[#244a95]">
+                  <button type="button" onClick={handleOpenReceiveModal} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#2b59b0] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#244a95]">
                     <Plus size={14} />
                     รับเข้า lot ใหม่
                   </button>
@@ -1176,25 +1179,34 @@ export default function StockManagementPage({ theme, uiTheme, currentUser, stock
                   </button>
                 </div>
               ) : null}
-              <select value={stockFilter} onChange={(event) => setStockFilter(event.target.value)} className={`rounded-lg border px-3 py-2.5 text-sm ${uiTheme.searchInputMobile}`}>
-                <option value="ALL">ทุกสถานะ</option>
-                <option value="READY">พร้อมเบิก</option>
-                <option value="LOW">ใกล้หมด</option>
-                <option value="OUT">หมด stock</option>
-              </select>
               <button type="button" onClick={() => void loadPageData({ silent: true })} className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-semibold ${uiTheme.statusButton}`}>
                 <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
                 รีเฟรชข้อมูล
               </button>
             </div>
           </div>
+          {showIssuePage || showReceivePage ? (
+            <div className={`mt-4 flex flex-wrap items-center gap-2 border-t pt-4 ${theme === "dark" ? "border-slate-700" : "border-slate-100"}`} aria-label="กรองอุปกรณ์ตามสถานะ">
+              {[
+                { key: "ALL", label: "ทั้งหมด", count: stockItems.length },
+                { key: "READY", label: "พร้อมเบิก", count: stockItems.filter((item) => Number(item.quantity_on_hand || 0) > 0).length },
+                { key: "LOW", label: "ใกล้หมด", count: summary.lowStockCount },
+                { key: "OUT", label: "หมด stock", count: summary.outOfStockCount },
+              ].map((filter) => (
+                <button key={filter.key} type="button" onClick={() => setStockFilter(filter.key)} aria-pressed={stockFilter === filter.key} className={`inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition ${stockFilter === filter.key ? "border-[#2b59b0] bg-[#2b59b0] text-white" : theme === "dark" ? "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500" : "border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:bg-blue-50"}`}>
+                  {filter.label}<span className={`rounded-md px-1.5 py-0.5 tabular-nums ${stockFilter === filter.key ? "bg-white/20" : theme === "dark" ? "bg-slate-800" : "bg-slate-100"}`}>{formatQuantity(filter.count)}</span>
+                </button>
+              ))}
+              {stockSearchQuery || stockFilter !== "ALL" || stockEntryDateFilter ? <button type="button" onClick={() => { setStockSearchQuery(""); setStockFilter("ALL"); setStockEntryDateFilter(""); }} className={`inline-flex min-h-10 items-center gap-1 px-2 text-xs font-medium ${theme === "dark" ? "text-slate-400" : "text-slate-500"}`}><X size={14} />ล้างตัวกรอง</button> : null}
+            </div>
+          ) : null}
           {errorMessage ? (
             <div className={`mt-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-sm ${theme === "dark" ? "border-rose-500/30 bg-rose-500/10 text-rose-200" : "border-rose-200 bg-rose-50 text-rose-700"}`}>
               <AlertCircle size={16} className="mt-0.5 shrink-0" />
               <span>{errorMessage}</span>
             </div>
           ) : null}
-          {(showIssuePage || showReceivePage) && !loading && filteredStockItems.length > 0 ? (
+          {showReceivePage && !loading && filteredStockItems.length > 0 ? (
             <div className={`mt-4 flex items-start gap-3 rounded-xl border px-3 py-3 ${theme === "dark" ? "border-blue-500/25 bg-blue-500/10 text-blue-100" : "border-blue-100 bg-blue-50 text-blue-900"}`}>
               <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${theme === "dark" ? "bg-blue-400/15 text-blue-300" : "bg-white text-blue-600 shadow-sm"}`}>
                 <CalendarDays size={17} />
@@ -1205,15 +1217,15 @@ export default function StockManagementPage({ theme, uiTheme, currentUser, stock
               </div>
             </div>
           ) : null}
-          <div className={`mt-4 grid grid-cols-1 gap-3 ${showIssueGrid || showReceiveGrid ? "md:grid-cols-2" : ""}`}>
+          <div className={`mt-4 grid grid-cols-1 gap-4 ${showIssueGrid || showReceiveGrid ? "md:grid-cols-2 2xl:grid-cols-3" : ""}`}>
             {loading ? (
-              <div className={`rounded-lg border px-4 py-5 text-center text-sm ${theme === "dark" ? "border-slate-700 text-slate-400" : "border-slate-200 text-slate-500"}`}>กำลังโหลดข้อมูล stock...</div>
+              <div role="status" className={`col-span-full flex items-center justify-center gap-2 rounded-xl border px-4 py-10 text-sm ${theme === "dark" ? "border-slate-700 text-slate-400" : "border-slate-200 text-slate-500"}`}><Loader2 size={18} className="animate-spin" />กำลังโหลดข้อมูล stock...</div>
             ) : filteredStockItems.length === 0 ? (
-              <div className={`rounded-lg border px-4 py-5 text-center text-sm ${theme === "dark" ? "border-slate-700 text-slate-400" : "border-slate-200 text-slate-500"}`}>{showReceivePage && stockEntryDateFilter ? "ไม่พบ lot ที่รับเข้าในวันที่เลือก" : "ไม่พบรายการ stock"}</div>
+              <div className={`col-span-full rounded-xl border border-dashed px-4 py-10 text-center text-sm ${theme === "dark" ? "border-slate-700 text-slate-400" : "border-slate-200 text-slate-500"}`}><Package size={28} className="mx-auto mb-3 opacity-50" /><p>{showReceivePage && stockEntryDateFilter ? "ไม่พบ lot ที่รับเข้าในวันที่เลือก" : "ไม่พบรายการ stock"}</p><p className="mt-1 text-xs">ลองเปลี่ยนคำค้นหาหรือตัวกรองสถานะ</p></div>
             ) : stockDisplayEntries.map((entry) => {
               if (entry.type === "month") {
                 return (
-                  <div key={entry.key} className={`${showIssueGrid || showReceiveGrid ? "md:col-span-2" : ""} flex items-center gap-3 py-1 first:pt-0`}>
+                  <div key={entry.key} className={`${showIssueGrid || showReceiveGrid ? "col-span-full" : ""} flex items-center gap-3 py-1 first:pt-0`}>
                     <span className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${theme === "dark" ? "border-violet-400/25 bg-violet-400/10 text-violet-300" : "border-violet-100 bg-violet-50 text-violet-600"}`}>
                       <CalendarDays size={18} />
                     </span>
@@ -1236,6 +1248,9 @@ export default function StockManagementPage({ theme, uiTheme, currentUser, stock
               const latestIssueLog = issueSummary?.latestLog || null;
               const latestIssueLabel = latestIssueLog ? `${formatQuantity(latestIssueLog.quantity)} ${latestIssueLog.unit_snapshot || item.unit || "ชิ้น"} • ${formatDateTime(latestIssueLog.issued_at || latestIssueLog.created_at)}` : "ยังไม่มีประวัติเบิก";
               const stockEntryMeta = getStockEntryMeta(item);
+              if (showIssueGrid || showReceiveGrid) {
+                return <StockIssueCard key={entry.key} item={item} image={stockImage} evidence={evidencePreview} entryMeta={stockEntryMeta} issueSummary={issueSummary} latestIssueLabel={latestIssueLabel} availabilityLabel={getAvailabilityLabel(item)} availabilityClass={getAvailabilityClass(item)} theme={theme} onPreview={handleOpenAttachmentPreview} onHistory={handleViewIssueHistory} onIssue={handlePrefillIssue} mode={showReceivePage ? "receive" : "issue"} onEdit={handleEditItem} onDelete={handleDeleteStock} deleting={deletingStockId === String(item.id || "")} />;
+              }
               return (
                 <article key={entry.key} className={`overflow-hidden rounded-xl border ${theme === "dark" ? "border-slate-700 bg-slate-900/60" : "border-slate-200 bg-white shadow-sm"}`}>
                   {showIssuePage || showReceivePage ? (
@@ -1299,17 +1314,17 @@ export default function StockManagementPage({ theme, uiTheme, currentUser, stock
         </section>
       ) : null}
       {showHistoryPage ? (
-        <section className={`mt-4 rounded-lg border p-4 ${uiTheme.surfaceCard}`}>
+        <section className={`mt-4 rounded-2xl border p-4 sm:p-5 ${uiTheme.surfaceCard}`}>
           <div className="space-y-3">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-col gap-3">
               <div>
                 <h3 className={`text-sm font-semibold ${theme === "dark" ? "text-slate-100" : "text-slate-900"}`}>ประวัติการเบิกอุปกรณ์</h3>
-                <p className={`mt-1 text-xs ${theme === "dark" ? "text-slate-400" : "text-slate-500"}`}>เห็นรูปอุปกรณ์ จำนวน และผู้เบิกในรายการเดียว</p>
+                <p className={`mt-1 text-xs ${theme === "dark" ? "text-slate-400" : "text-slate-500"}`}>พบ {formatQuantity(filteredIssueLogs.length)} รายการ • ตรวจจำนวน ผู้รับอุปกรณ์ และหลักฐานการเบิก</p>
               </div>
               <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
-                <div className="relative min-w-[220px] flex-1 lg:max-w-md">
+                <div className="relative w-full min-w-0 flex-auto sm:w-auto sm:flex-1">
                   <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input value={historySearchQuery} onChange={(event) => setHistorySearchQuery(event.target.value)} placeholder="ค้นหาอุปกรณ์ รหัส ผู้เบิก หรือแผนก" className={`w-full rounded-lg border py-2 pl-9 pr-3 text-xs ${uiTheme.searchInputMobile}`} />
+                  <input value={historySearchQuery} onChange={(event) => setHistorySearchQuery(event.target.value)} aria-label="ค้นหาประวัติการเบิก" placeholder="ค้นหาอุปกรณ์ รหัส ผู้เบิก หรือแผนก..." className={`w-full rounded-lg border py-2.5 pl-9 pr-3 text-sm ${uiTheme.searchInputMobile}`} />
                 </div>
               <div className={`inline-flex rounded-lg border p-1 ${theme === "dark" ? "border-slate-700 bg-slate-900" : "border-slate-200 bg-slate-50"}`}>
                 <button type="button" onClick={() => setHistoryViewMode("card")} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${historyViewMode === "card" ? "bg-[#2b59b0] text-white" : theme === "dark" ? "text-slate-300 hover:bg-slate-800" : "text-slate-600 hover:bg-white"}`} title="มุมมองการ์ด">
@@ -1325,7 +1340,7 @@ export default function StockManagementPage({ theme, uiTheme, currentUser, stock
                 <option value="th">ไทย</option>
                 <option value="en">English</option>
               </select>
-              <button type="button" onClick={() => handleExportIssueReport()} disabled={Boolean(exportingScope) || filteredIssueLogs.length === 0} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
+              <button type="button" onClick={() => handleExportIssueReport()} disabled={Boolean(exportingScope) || filteredIssueLogs.length === 0} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#2b59b0] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#244a95] disabled:cursor-not-allowed disabled:opacity-50">
                 {exportingScope === "history" ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
                 Export Excel
               </button>
@@ -1333,7 +1348,7 @@ export default function StockManagementPage({ theme, uiTheme, currentUser, stock
             </div>
 
             {selectedHistoryStockItem ? (
-              <div className={`flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center ${theme === "dark" ? "border-violet-400/25 bg-violet-400/10" : "border-violet-200 bg-violet-50"}`}>
+              <div className={`flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center ${theme === "dark" ? "border-blue-500/25 bg-blue-500/10" : "border-blue-100 bg-blue-50/60"}`}>
                 {getPrimaryStockImage(selectedHistoryStockItem) ? (
                   <button type="button" onClick={() => handleOpenAttachmentPreview(getPrimaryStockImage(selectedHistoryStockItem))} className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-white/70 bg-white shadow-sm">
                     <img src={getPrimaryStockImage(selectedHistoryStockItem).file_url} alt={selectedHistoryStockItem.item_name || "stock"} className="h-full w-full object-cover" />
@@ -1357,17 +1372,19 @@ export default function StockManagementPage({ theme, uiTheme, currentUser, stock
                 </div>
               </div>
             ) : (
-              <div className="flex flex-wrap gap-2">
-                <span className={`rounded-lg border px-3 py-2 text-xs font-semibold ${theme === "dark" ? "border-slate-700 text-slate-300" : "border-slate-200 text-slate-600"}`}>{formatQuantity(filteredIssueLogs.length)} รายการเบิก</span>
-                <span className={`rounded-lg border px-3 py-2 text-xs font-semibold ${theme === "dark" ? "border-slate-700 text-slate-300" : "border-slate-200 text-slate-600"}`}>รวม {formatQuantity(filteredHistorySummary.totalIssued)} ชิ้น/หน่วย</span>
-                <span className={`rounded-lg border px-3 py-2 text-xs font-semibold ${theme === "dark" ? "border-slate-700 text-slate-300" : "border-slate-200 text-slate-600"}`}>{formatQuantity(filteredHistorySummary.requesterCount)} ผู้เบิก</span>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {[
+                  { label: "รายการเบิก", value: filteredIssueLogs.length, icon: Clock3 },
+                  { label: "จำนวนรวม (ชิ้น/หน่วย)", value: filteredHistorySummary.totalIssued, icon: Package },
+                  { label: "ผู้เบิกอุปกรณ์", value: filteredHistorySummary.requesterCount, icon: UserRound },
+                ].map(({ label, value, icon: Icon }) => <div key={label} className={`flex items-center justify-between rounded-xl border px-4 py-3 ${theme === "dark" ? "border-slate-700 bg-slate-800/60 text-slate-100" : "border-slate-100 bg-slate-50 text-slate-900"}`}><div><p className={`text-xs ${theme === "dark" ? "text-slate-400" : "text-slate-500"}`}>{label}</p><p className="mt-1 text-2xl font-bold tabular-nums">{formatQuantity(value)}</p></div><Icon size={21} className="text-blue-500" /></div>)}
               </div>
             )}
           </div>
           {filteredIssueLogs.length === 0 ? (
-            <div className={`mt-4 rounded-lg border px-4 py-8 text-center text-sm ${theme === "dark" ? "border-slate-700 text-slate-400" : "border-slate-200 text-slate-500"}`}>{historyStockItemId || historySearchQuery ? "ไม่พบประวัติการเบิกตามตัวกรอง" : "ยังไม่มีประวัติการเบิก"}</div>
+            <div className={`mt-4 rounded-xl border border-dashed px-4 py-10 text-center text-sm ${theme === "dark" ? "border-slate-700 text-slate-400" : "border-slate-200 text-slate-500"}`}><Clock3 size={28} className="mx-auto mb-3 opacity-50" /><p>{historyStockItemId || historySearchQuery ? "ไม่พบประวัติการเบิกตามตัวกรอง" : "ยังไม่มีประวัติการเบิก"}</p>{historyStockItemId || historySearchQuery ? <button type="button" onClick={() => { setHistoryStockItemId(""); setHistorySearchQuery(""); }} className="mt-3 rounded-xl px-3 py-2 font-semibold text-blue-500">ล้างตัวกรอง</button> : null}</div>
           ) : historyViewMode === "card" ? (
-            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
               {filteredIssueLogs.map((log) => {
                 const stockItem = stockItemById.get(String(log?.stock_item_id || ""));
                 const stockImage = getPrimaryStockImage(stockItem);
@@ -1375,39 +1392,7 @@ export default function StockManagementPage({ theme, uiTheme, currentUser, stock
                 const requesterName = log.requester_name || requesterProfile?.full_name || "-";
                 const requesterAvatar = requesterProfile?.avatar_url || buildAvatarFallback(requesterName || log.requester_emp_id || "U");
                 return (
-                  <article key={log.id} className={`overflow-hidden rounded-xl border ${theme === "dark" ? "border-slate-700 bg-slate-900/60" : "border-slate-200 bg-white shadow-sm"}`}>
-                    <div className="flex items-start gap-3 p-4">
-                      {stockImage ? (
-                        <button type="button" onClick={() => handleOpenAttachmentPreview(stockImage)} className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50"><img src={stockImage.file_url} alt={stockImage.file_name || log.item_name_snapshot || "stock"} className="h-full w-full object-cover" /></button>
-                      ) : (
-                        <span className={`inline-flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border ${theme === "dark" ? "border-slate-700 bg-slate-800 text-slate-500" : "border-slate-200 bg-slate-50 text-slate-400"}`}><Package size={24} /></span>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className={`truncate text-sm font-bold ${theme === "dark" ? "text-slate-100" : "text-slate-900"}`}>{log.item_name_snapshot || "-"}</p>
-                            <p className={`mt-1 truncate text-xs ${theme === "dark" ? "text-slate-400" : "text-slate-500"}`}>{log.stock_code_snapshot || "-"}</p>
-                          </div>
-                          <span className="inline-flex shrink-0 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-bold text-blue-700">{formatQuantity(log.quantity)} {log.unit_snapshot || "ชิ้น"}</span>
-                        </div>
-                        <p className={`mt-3 text-xs ${theme === "dark" ? "text-slate-400" : "text-slate-500"}`}>{formatDateTime(log.issued_at || log.created_at)}</p>
-                      </div>
-                    </div>
-                    <div className={`border-t px-4 py-3 ${theme === "dark" ? "border-slate-700 bg-slate-900" : "border-slate-100 bg-slate-50/80"}`}>
-                      <div className="flex items-center gap-3">
-                        <img src={requesterAvatar} alt={requesterName || "requester"} onError={(event) => { event.currentTarget.src = buildAvatarFallback(requesterName || log.requester_emp_id || "U"); }} className="h-10 w-10 shrink-0 rounded-full border border-slate-200 bg-white object-cover" />
-                        <div className="min-w-0 flex-1">
-                          <p className={`truncate text-sm font-semibold ${theme === "dark" ? "text-slate-200" : "text-slate-800"}`}>{requesterName}</p>
-                          <p className={`truncate text-xs ${theme === "dark" ? "text-slate-400" : "text-slate-500"}`}>{log.requester_emp_id || "ไม่ระบุรหัส"}{log.requester_department ? ` • ${log.requester_department}` : ""}</p>
-                        </div>
-                      </div>
-                      <p className={`mt-3 line-clamp-2 text-xs ${theme === "dark" ? "text-slate-300" : "text-slate-600"}`}>ใช้เพื่อ: {log.purpose || log.notes || "-"}</p>
-                      <div className="mt-3 flex items-center justify-between gap-2">
-                        <span className={`text-[11px] ${theme === "dark" ? "text-slate-500" : "text-slate-400"}`}>ผู้บันทึก: {log.issued_by_name || "-"}</span>
-                        {Array.isArray(log.issue_attachments) && log.issue_attachments.length > 0 ? <button type="button" onClick={() => handleOpenAttachmentGallery(log.issue_attachments)} className="rounded-lg border border-blue-200 bg-white px-3 py-1.5 text-xs font-semibold text-blue-700">ดูหลักฐาน {log.issue_attachments.length} รูป</button> : <span className={`text-xs ${theme === "dark" ? "text-slate-500" : "text-slate-400"}`}>ไม่มีรูปหลักฐาน</span>}
-                      </div>
-                    </div>
-                  </article>
+                  <StockIssueHistoryCard key={log.id} log={log} item={stockItem} image={stockImage} requesterName={requesterName} requesterAvatar={requesterAvatar} fallbackAvatar={buildAvatarFallback(requesterName || log.requester_emp_id || "U")} dateLabel={formatDateTime(log.issued_at || log.created_at)} theme={theme} onPreview={handleOpenAttachmentPreview} onEvidence={handleOpenAttachmentGallery} />
                 );
               })}
             </div>

@@ -23,6 +23,7 @@ import AssetQrDetailPage from "./pages/AssetQrDetailPage.jsx";
 import { REPORT_ROUTE_PERMISSIONS } from "./lib/roleAccess";
 import { Toaster } from "react-hot-toast";
 import LanguageSwitcher from "./components/LanguageSwitcher.jsx";
+import AnnouncementCenter from "./components/announcements/AnnouncementCenter";
 
 const DASHBOARD_ROUTE_ROLES = ["user", "it_support", "it_manager", "executive", "admin", "auditor"];
 
@@ -91,6 +92,11 @@ function AppInner() {
       <Route path="/admin-dashboard/gatepass-daily-report" element={
         <ProtectedRoute allowedRoles={['it_support', 'admin']}>
           <Navigate to="/admin-dashboard" replace state={{ dashboardPage: "GATEPASS_DAILY_REPORT" }} />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin-dashboard/announcements" element={
+        <ProtectedRoute allowedRoles={['admin', 'it_support']}>
+          <Navigate to="/admin-dashboard" replace state={{ dashboardPage: "ANNOUNCEMENTS" }} />
         </ProtectedRoute>
       } />
       <Route path="/admin-dashboard/gatepass-registry" element={
@@ -233,6 +239,7 @@ export default function App() {
       <Toaster />
       <AppChrome />
       <AppInner />
+      <AnnouncementCenter />
     </BrowserRouter>
   );
 }

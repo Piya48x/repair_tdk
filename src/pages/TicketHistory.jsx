@@ -543,6 +543,19 @@ export default function TicketHistory({ embedded = false }) {
     return () => document.removeEventListener("keydown", handleEsc);
   }, [selectedTicket]);
 
+  useEffect(() => {
+    if (loading || !tickets.length) return;
+    const ticketId = new URLSearchParams(location.search).get("pushTicketId");
+    if (!ticketId) return;
+    const targetTicket = tickets.find((ticket) => String(ticket?.id || "") === String(ticketId));
+    if (!targetTicket) return;
+
+    setSelectedTicket(targetTicket);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("pushTicketId");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [loading, location.search, tickets]);
+
   const fetchTickets = useCallback(async () => {
     try {
       setLoading(true);

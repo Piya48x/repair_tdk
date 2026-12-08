@@ -29,6 +29,7 @@ import {
 import { useScopedI18n } from "../i18n/useScopedI18n";
 import { supabase } from "../lib/supabaseClient";
 import { R2_FILE_SCOPES, uploadR2File } from "../services/ticketHistoryStorageService";
+import PushNotificationButton from "./PushNotificationButton";
 
 const MESSAGE_LIMIT = 200;
 const PRESENCE_INTERVAL_MS = 30000;
@@ -717,6 +718,10 @@ export default function CentralChatDock({
   const [typingMemberId, setTypingMemberId] = useState("");
   const [typingMemberName, setTypingMemberName] = useState("");
   const [totalUnreadCount, setTotalUnreadCount] = useState(0);
+  const [pendingPushRoomId, setPendingPushRoomId] = useState(() => {
+    if (typeof window === "undefined") return "";
+    return new URLSearchParams(window.location.search).get("pushChatRoom") || "";
+  });
   const [isMobileViewport, setIsMobileViewport] = useState(() => {
     if (typeof window === "undefined") return false;
     return window.matchMedia("(max-width: 767px)").matches;
@@ -1982,6 +1987,34 @@ export default function CentralChatDock({
   }, [chooseDefaultSupportMember, directoryMembers, openSignalTarget, resolveOpenSignalMemberId, selectMember]);
 
   useEffect(() => {
+    const handlePushClick = (event) => {
+      const roomId = String(event.detail?.payload?.roomId || event.detail?.roomId || "");
+      if (roomId) setPendingPushRoomId(roomId);
+    };
+    window.addEventListener("tdk:push-notification", handlePushClick);
+    return () => window.removeEventListener("tdk:push-notification", handlePushClick);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingPushRoomId || !roomSummaries.length) return;
+    const summary = roomSummaries.find((item) => String(item?.room_id || "") === pendingPushRoomId);
+    if (!summary) return;
+
+    setIsOpen(true);
+    setIsCollapsed(false);
+    if (String(summary.room_type || "").toLowerCase() === "group") {
+      void selectGroupRoom(pendingPushRoomId);
+    } else if (summary.other_user_id) {
+      void selectMember(String(summary.other_user_id));
+    }
+    setPendingPushRoomId("");
+
+    const url = new URL(window.location.href);
+    url.searchParams.delete("pushChatRoom");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [pendingPushRoomId, roomSummaries, selectGroupRoom, selectMember]);
+
+  useEffect(() => {
     if (!stickerPickerOpen) return undefined;
 
     const handlePointerDown = (event) => {
@@ -2275,6 +2308,7 @@ export default function CentralChatDock({
           </div>
 
           <div className={`flex items-center ${isMobileViewport ? "gap-1.5" : "gap-2"}`}>
+            <PushNotificationButton userId={currentUserId} compact={isMobileViewport} />
             <button
               type="button"
               onClick={() => setIsCollapsed((value) => !value)}

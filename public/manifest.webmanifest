@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "TDK IT Service Hub",
+  "short_name": "TDK Service",
+  "description": "ระบบแจ้งซ่อม แชท และบริการ IT ภายใน TDK",
+  "lang": "th",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#2b59b0",
+  "icons": [
+    {
+      "src": "/tdk-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -11,6 +11,7 @@ npm install
 ```
 VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=public-anon-key
+VITE_VAPID_PUBLIC_KEY=public-web-push-vapid-key
 ```
 
 3. Add Redirect URL in Supabase Auth settings:
@@ -20,3 +21,7 @@ VITE_SUPABASE_ANON_KEY=public-anon-key
 ```bash
 npm run dev
 ```
+
+## Push notifications
+
+การตั้งค่าแจ้งเตือนแชทและ Ticket สำหรับ Desktop/หน้าจอล็อกมือถือ ดู [docs/PUSH_NOTIFICATIONS.md](docs/PUSH_NOTIFICATIONS.md)

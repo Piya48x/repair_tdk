@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="TDK IT Service Hub">
+  <rect width="512" height="512" rx="112" fill="#2b59b0"/>
+  <rect x="58" y="82" width="396" height="348" rx="72" fill="#ffffff"/>
+  <path fill="#2b59b0" d="M108 150h296v62H288v154h-64V212H108z"/>
+  <circle cx="370" cy="334" r="54" fill="#12b981"/>
+  <path fill="#ffffff" d="m340 334 20 20 42-48 18 16-59 68-39-39z"/>
+</svg>

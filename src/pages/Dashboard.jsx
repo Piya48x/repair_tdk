@@ -44,6 +44,7 @@ import {
 } from "./dashboard/constants";
 import TicketDetailModal from "./dashboard/components/TicketDetailModal";
 import ProfileImageModal from "./dashboard/components/ProfileImageModal";
+import DashboardProfileCard from "./dashboard/components/DashboardProfileCard";
 import LogoutConfirmModal from "./dashboard/components/LogoutConfirmModal";
 import DashboardGlobalStyles from "./dashboard/components/DashboardGlobalStyles";
 import SupportSection from "./dashboard/components/SupportSection";
@@ -54,6 +55,7 @@ import { getITDashboardTheme } from "./it-dashboard/theme/itDashboardTheme";
 import CentralChatDock from "../components/CentralChatDock";
 import LanguageSwitcher from "../components/LanguageSwitcher.jsx";
 import { loadMyNotebookBorrowLogs, NOTEBOOK_LOG_STATUS } from "../services/notebookBorrowService";
+import { disablePushNotifications } from "../services/pushNotificationService";
 import { isPickUpEquipmentRequest, splitTicketBuckets } from "../lib/serviceRequestUtils";
 import { getTicketDisplayNote } from "../lib/ticketAttachmentMetadata";
 import {
@@ -528,6 +530,9 @@ const DASHBOARD_RUNTIME_TEXT = {
       role: "บทบาท",
       active: "เปิดใช้งาน",
       moreMenu: "แสดงเมนูเพิ่มเติม",
+      moreMenuTitle: "เมนูเพิ่มเติม",
+      moreMenuClose: "ย่อเมนูเพิ่มเติม",
+      moreMenuHint: "อีก {{count}} บริการที่พร้อมใช้งาน",
       profileShow: "แสดงรายละเอียดโปรไฟล์",
       profileHide: "ซ่อนรายละเอียดโปรไฟล์",
       department: "แผนก",
@@ -788,6 +793,9 @@ const DASHBOARD_RUNTIME_TEXT = {
       role: "Role",
       active: "Active",
       moreMenu: "Toggle more menu",
+      moreMenuTitle: "More services",
+      moreMenuClose: "Show fewer services",
+      moreMenuHint: "{{count}} more services available",
       profileShow: "Show profile details",
       profileHide: "Hide profile details",
       department: "Department",
@@ -1048,6 +1056,9 @@ const DASHBOARD_RUNTIME_TEXT = {
       role: "역할",
       active: "사용 중",
       moreMenu: "추가 메뉴 표시",
+      moreMenuTitle: "추가 서비스",
+      moreMenuClose: "추가 서비스 접기",
+      moreMenuHint: "{{count}}개 서비스 더 보기",
       profileShow: "프로필 상세 표시",
       profileHide: "프로필 상세 숨기기",
       department: "부서",
@@ -3362,6 +3373,7 @@ export default function Dashboard() {
         await supabase.removeChannel(accessRequestChannelRef.current);
       }
 
+      await disablePushNotifications().catch(() => undefined);
       await supabase.auth.signOut();
       setIsLogoutConfirmOpen(false); // à¸›à¸´à¸” Modal
       navigate("/");
@@ -3789,87 +3801,23 @@ export default function Dashboard() {
   );
 
   const renderProfilePanel = ({ containerClassName = "" } = {}) => (
-    <div className={`relative flex flex-col ${containerClassName}`}>
-      <div className={`order-1 overflow-hidden rounded-[28px] shadow-lg backdrop-blur-md group transition-all duration-500 hover:shadow-2xl lg:order-2 ${isDarkTheme ? "bg-slate-900/75 shadow-slate-900/40" : "bg-white/90 shadow-[0_14px_40px_-16px_rgba(43,89,176,0.4)]"}`}>
-        <div className={`relative h-16 overflow-hidden sm:h-24 ${isDarkTheme ? "bg-gradient-to-r from-[#2b59b0] via-[#2b59b0] to-[#244a95]" : "bg-gradient-to-r from-[#2b59b0] via-[#2b59b0] to-[#244a95]"}`}>
-          <div className={`absolute inset-0 ${isDarkTheme ? "bg-gradient-to-r from-[#2b59b0]/20 via-[#2b59b0]/20 to-[#244a95]/20" : "bg-gradient-to-r from-[#2b59b0]/25 via-[#2b59b0]/18 to-[#244a95]/15"}`}></div>
-          <div className="absolute -bottom-8 -right-8 h-32 w-32 rounded-full bg-white/10 blur-2xl sm:h-40 sm:w-40"></div>
-          <div className="absolute bottom-3 right-4 text-2xl font-black text-white/10 sm:bottom-4 sm:right-6 sm:text-4xl">TDK</div>
-        </div>
-
-        <div className="relative px-4 pb-4 sm:px-6 sm:pb-5">
-          <div className="relative -mt-6 mb-3 flex justify-center sm:-mt-9 sm:mb-5">
-            <div
-              className={`relative h-20 w-20 cursor-pointer overflow-hidden rounded-3xl p-1.5 shadow-2xl group/profile sm:h-28 sm:w-28 ${isDarkTheme ? "bg-slate-800" : "bg-white"}`}
-              onClick={() => profileAvatarUrl && setIsModalOpen(true)}
-            >
-              <div className={`absolute inset-0 ${isDarkTheme ? "bg-gradient-to-br from-[#2b59b0]/12 to-[#244a95]/12" : "bg-gradient-to-br from-[#2b59b0]/15 to-[#244a95]/15"}`}></div>
-              {profileAvatarUrl ? (
-                <>
-                  <img
-                    src={profileAvatarUrl}
-                    className="w-full h-full object-cover rounded-2xl transform group-hover/profile:scale-105 transition-transform duration-500"
-                    alt={rt("common.profileAlt")}
-                  />
-                  <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/40 opacity-0 transition-all duration-300 group-hover/profile:opacity-100">
-                    <ExternalLink size={20} className="text-white transform transition-transform group-hover/profile:scale-110" />
-                  </div>
-                </>
-              ) : (
-                <div className={`w-full h-full rounded-2xl flex items-center justify-center ${isDarkTheme ? "bg-gradient-to-br from-slate-700 to-slate-800 text-slate-400" : "bg-gradient-to-br from-[#EEF3FF] to-[#DCE8FF] text-[#2b59b0]"}`}>
-                  <User size={40} />
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="mb-4 text-center sm:mb-5">
-            <h2 className={`text-base font-black sm:text-xl ${TEXT_PRIMARY_CLASS}`}>{profile?.full_name || rt("common.noName")}</h2>
-            <p className={`mt-1 text-xs font-bold uppercase tracking-widest ${isDarkTheme ? "text-indigo-300" : "text-[#2b59b0]"}`}>
-              {profile?.position || rt("common.employee")}
-            </p>
-          </div>
-
-          <div className="space-y-2.5">
-            <div className={`flex items-center gap-3 rounded-xl p-3 transition-all group/item ${isDarkTheme ? "bg-slate-800/80 hover:bg-slate-800" : "bg-[#EEF3FF]/70 hover:bg-white"}`}>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#2b59b0] to-[#244a95]">
-                <Building2 size={15} className="text-white" />
-              </div>
-              <div className="flex-1">
-                <p className={`text-[10px] uppercase font-bold ${TEXT_SUBTLE_CLASS}`}>{rt("common.department")}</p>
-                <p className={`text-sm font-bold ${TEXT_SECONDARY_CLASS}`}>{profile?.department || rt("common.notSpecified")}</p>
-              </div>
-            </div>
-
-            <div className={`flex items-center gap-3 rounded-xl p-3 transition-all group/item ${isDarkTheme ? "bg-slate-800/80 hover:bg-slate-800" : "bg-[#EEF3FF]/70 hover:bg-white"}`}>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#2b59b0] to-[#244a95]">
-                <Briefcase size={15} className="text-white" />
-              </div>
-              <div className="flex-1">
-                <p className={`text-[10px] uppercase font-bold ${TEXT_SUBTLE_CLASS}`}>{rt("common.position")}</p>
-                <p className={`text-sm font-bold ${TEXT_SECONDARY_CLASS}`}>{profile?.position || rt("common.employee")}</p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end pt-1">
-              <button
-                type="button"
-                onClick={() => setShowProfileDetails((prev) => !prev)}
-                aria-expanded={showProfileDetails}
-                aria-label={showProfileDetails ? rt("common.profileHide") : rt("common.profileShow")}
-                title={showProfileDetails ? rt("common.profileHide") : rt("common.profileShow")}
-                className={`inline-flex h-8 w-8 items-center justify-center rounded-xl border transition-all duration-300 focus:outline-none focus-visible:ring-2 ${isDarkTheme
-                  ? "border-slate-600 bg-slate-900/70 text-slate-100 hover:bg-slate-800 focus-visible:ring-indigo-400"
-                  : "border-slate-200 bg-white text-[#2b59b0] hover:bg-[#F8FBFF] focus-visible:ring-blue-300"
-                  } ${showProfileDetails ? "rotate-90" : ""}`}
-              >
-                <Settings size={14} />
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <DashboardProfileCard
+      profile={profile}
+      avatarUrl={profileAvatarUrl}
+      roleLabel={roleLabel}
+      isDarkTheme={isDarkTheme}
+      containerClassName={containerClassName}
+      onViewImage={() => setIsModalOpen(true)}
+      onViewDetails={() => setShowProfileDetails(true)}
+      labels={{
+        department: rt("common.department"), employeeId: rt("profile.employeeId"),
+        email: rt("profile.email"), phone: rt("profile.phone"),
+        notSpecified: rt("common.notSpecified"), noName: rt("common.noName"),
+        noEmail: rt("common.noEmail"), noPhone: rt("common.noPhone"),
+        employee: rt("common.employee"), profileAlt: rt("common.profileAlt"),
+        profileShow: rt("common.profileShow"),
+      }}
+    />
   );
 
   const renderOperationalMiniDashboard = () => {
@@ -4120,7 +4068,7 @@ export default function Dashboard() {
   if (loading) {
     return (
       <div className={`min-h-screen px-4 py-10 ${adminUiTheme.pageBackground}`}>
-        <div className="mx-auto max-w-7xl animate-pulse">
+        <div className="w-full animate-pulse">
           <div className={`mb-6 h-14 w-full rounded-2xl ${isDarkTheme ? "bg-slate-800/80" : "bg-white/90 ring-1 ring-blue-100"}`} />
           <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {Array.from({ length: 4 }).map((_, index) => (
@@ -4176,7 +4124,7 @@ export default function Dashboard() {
       <div className={`${isDashboardSidebarCollapsed ? "lg:ml-20" : "lg:ml-72"} min-w-0 transition-[margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}>
       {/* Navigation */}
       <nav className={`sticky top-0 z-40 shrink-0 border-b ${adminUiTheme.headerShell}`}>
-        <div className="app-safe-top mx-auto max-w-[1440px] px-3 py-2 sm:px-6 md:py-0">
+        <div className="app-safe-top w-full px-3 py-2 sm:px-6 md:py-0">
           <div className="relative flex flex-col gap-2.5 md:min-h-16 md:flex-row md:items-center md:justify-between md:py-3 xl:gap-3">
             <div ref={mobileNavMenuRef} className="relative md:hidden">
               <div className="flex items-center gap-2">
@@ -4431,12 +4379,9 @@ export default function Dashboard() {
         id="dashboard-main-content"
         className={isPortalSubpage
           ? "app-safe-bottom mx-auto w-full max-w-[1440px] min-w-0"
-          : "app-safe-bottom mx-auto flex w-full max-w-[1440px] flex-col px-3 pb-12 pt-3 sm:px-6 sm:pt-4 lg:px-8 lg:pb-8"}
+          : "app-safe-bottom mx-auto flex w-full max-w-[1440px] min-w-0 flex-col px-3 pb-12 pt-3 sm:px-6 sm:pt-4 lg:px-6 lg:pb-8"}
       >
         <div className={isPortalSubpage ? "hidden" : "contents"}>
-        <div className="mb-3 hidden sm:block xl:hidden">
-          {renderProfilePanel()}
-        </div>
 
         {/* Header Section */}
         <header className="mb-4 shrink-0 space-y-3">
@@ -4460,17 +4405,17 @@ export default function Dashboard() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-3 sm:gap-4 xl:grid-cols-12 xl:items-start">
+        <div data-dashboard-overview className="grid grid-cols-1 items-start gap-3 sm:gap-4 xl:grid-cols-[360px_minmax(0,1fr)] 2xl:grid-cols-[448px_minmax(0,1fr)]">
           {/* Profile Section */}
-          <div className="hidden xl:col-span-4 xl:block">
-            {renderProfilePanel({ containerClassName: "xl:sticky xl:top-24 xl:self-start" })}
+          <div className="min-w-0 xl:col-start-1 xl:row-start-1">
+            {renderProfilePanel()}
           </div>
 
           {/* Main Content Area */}
-          <div className="flex min-w-0 flex-col gap-3 xl:col-span-8">
+          <div className="flex min-w-0 flex-col gap-3 xl:contents">
             {/* Quick Actions */}
-            <section ref={quickActionsSectionRef} className={`order-1 rounded-[28px] border p-3 shadow-sm backdrop-blur-sm sm:p-5 ${SURFACE_SECTION_CLASS}`}>
-              <div className="mb-3 flex flex-col gap-2.5 sm:mb-4 sm:flex-row sm:items-center sm:justify-between">
+            <section ref={quickActionsSectionRef} data-dashboard-shortcuts className={`order-1 flex min-w-0 flex-col rounded-[28px] border p-4 shadow-sm backdrop-blur-sm [container-type:inline-size] sm:p-5 xl:col-start-2 xl:row-start-1 xl:self-stretch ${SURFACE_SECTION_CLASS}`}>
+              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h3 className={QUICK_ACTIONS_HEADING_CLASS}>{rt("common.quickActionsTitle")}</h3>
                   <p className={`mt-1 text-xs ${TEXT_MUTED_CLASS}`}>{rt("common.quickActionsSubtitle")}</p>
@@ -4480,7 +4425,7 @@ export default function Dashboard() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+              <div data-dashboard-shortcut-grid className="grid auto-rows-fr grid-cols-2 gap-2 xl:flex-1">
                 {primaryQuickActions.map((action) => {
                   const Icon = action.icon;
                   const accentClassMap = {
@@ -4531,49 +4476,40 @@ export default function Dashboard() {
                   return (
                     <button
                       key={action.id}
+                      type="button"
+                      data-dashboard-shortcut={action.id}
                       onClick={action.onClick}
-                      className={`group h-full rounded-[20px] border p-3 text-left shadow-sm backdrop-blur-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl sm:rounded-[24px] sm:p-4 ${action.featured ? "col-span-2" : ""} ${isDarkTheme ? "border-slate-700 bg-slate-900/80" : "border-blue-100/80 bg-white/95"} ${accent.hoverBorder} ${accent.hoverShadow}`}
+                      className={`group flex h-full min-w-0 flex-col rounded-[24px] border p-3 text-left shadow-sm backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 sm:min-h-[188px] sm:p-4 ${action.featured ? "col-span-2" : ""} ${isDarkTheme ? "border-slate-700 bg-slate-900/80" : "border-blue-100/80 bg-white/95"} ${accent.hoverBorder} ${accent.hoverShadow}`}
                     >
-                      <div className="mb-2.5 flex items-start justify-between gap-2">
-                        <div className={`relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${accent.gradient} ${accent.text} shadow-sm transition-all duration-300 ${accent.hoverBg} sm:h-12 sm:w-12 sm:rounded-2xl`}>
-                          <Icon size={17} />
+                      <div className="mb-3 flex w-full flex-wrap items-start justify-between gap-2">
+                        <div className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${accent.gradient} ${accent.text} shadow-sm transition-all duration-200 sm:h-12 sm:w-12 ${accent.hoverBg}`}>
+                          <Icon size={18} />
                           {action.badgeCount > 0 && (
                             <span className="absolute -right-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-full border border-white bg-rose-500 px-1.5 py-0.5 text-[10px] font-black leading-none text-white shadow-sm">
                               {action.badgeCount > 9 ? "9+" : action.badgeCount}
                             </span>
                           )}
                         </div>
-                        <span className={`inline-flex items-center rounded-full px-2 py-1 text-[10px] font-bold sm:px-2.5 sm:text-[11px] ${accent.pill}`}>
+                        <span className={`inline-flex max-w-full items-center rounded-full px-2.5 py-1 text-[10px] font-bold leading-4 ${accent.pill}`}>
                           {action.cta}
                         </span>
                       </div>
-                      <h4 className={`${QUICK_ACTIONS_TITLE_CLASS} text-[13px] leading-snug sm:text-base`}>{action.label}</h4>
-                      <p className={`mt-1.5 line-clamp-2 text-[11px] leading-5 sm:mt-2 sm:line-clamp-3 ${action.featured ? "block" : "hidden min-[420px]:block"} ${QUICK_ACTIONS_DESCRIPTION_CLASS}`}>{action.description}</p>
-                      <div className={`mt-2.5 items-center gap-1 text-[10px] font-bold sm:mt-3 sm:text-[11px] ${action.featured ? "flex" : "hidden sm:flex"} ${accent.text}`}>
-                        <span>{rt("common.active")}</span>
-                        <ChevronRight size={12} className="transform transition-transform group-hover:translate-x-1" />
-                      </div>
+                      <h4 className={`${QUICK_ACTIONS_TITLE_CLASS} text-[13px] leading-snug`}>{action.label}</h4>
+                      <p className={`mb-3 mt-2 text-[11px] leading-relaxed ${QUICK_ACTIONS_DESCRIPTION_CLASS}`}>{action.description}</p>
+                      <span className={`mt-auto inline-flex items-center gap-1 text-[11px] font-bold ${accent.text}`}>
+                        {dt("quickActions.active")}<ChevronRight size={12} className="transition-transform group-hover:translate-x-1" />
+                      </span>
                     </button>
                   );
                 })}
               </div>
 
               {secondaryQuickActions.length > 0 && (
-                <div className="mt-2">
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => setShowMoreQuickActions((value) => !value)}
-                      aria-label={rt("common.moreMenu")}
-                      title={rt("common.moreMenu")}
-                      className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] ${isDarkTheme ? "border-slate-700 bg-slate-900/80 text-slate-100 hover:bg-slate-900" : "border-blue-100 bg-white text-slate-700 hover:bg-blue-50"}`}
-                    >
-                      {showMoreQuickActions ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-                    </button>
-                  </div>
-
+                <div className={showMoreQuickActions ? "mt-3" : ""}>
                   <div
-                    className={`mt-2 overflow-hidden transition-all duration-200 ease-out ${showMoreQuickActions
+                    id="dashboard-extra-shortcuts"
+                    hidden={!showMoreQuickActions}
+                    className={`overflow-hidden transition-all duration-200 ease-out ${showMoreQuickActions
                       ? "max-h-[560px] translate-y-0 opacity-100"
                       : "pointer-events-none max-h-0 -translate-y-1 opacity-0"
                       }`}
@@ -4664,6 +4600,22 @@ export default function Dashboard() {
                       </div>
                     </div>
                   </div>
+                </div>
+              )}
+              {secondaryQuickActions.length > 0 && (
+                <div className="mt-2 flex justify-end">
+                  <button
+                    type="button"
+                    data-dashboard-more-shortcuts
+                    onClick={() => setShowMoreQuickActions((value) => !value)}
+                    aria-expanded={showMoreQuickActions}
+                    aria-controls="dashboard-extra-shortcuts"
+                    aria-label={rt(showMoreQuickActions ? "common.moreMenuClose" : "common.moreMenu")}
+                    title={rt(showMoreQuickActions ? "common.moreMenuClose" : "common.moreMenu")}
+                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 ${isDarkTheme ? "border-slate-600 text-slate-300 hover:bg-slate-800" : "border-blue-100 bg-white text-slate-600"}`}
+                  >
+                    {showMoreQuickActions ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </button>
                 </div>
               )}
             </section>
@@ -4942,7 +4894,7 @@ export default function Dashboard() {
               )}
             </section> */}
 
-            <div className="order-3 flex flex-col gap-4">
+            <div className={canSeePriorityInbox ? "order-3 flex min-w-0 flex-col gap-4 xl:col-span-2" : "hidden"}>
               {/* Priority Inbox */}
               {canSeePriorityInbox && (
                 <section className={`order-2 rounded-3xl border p-4 shadow-sm backdrop-blur-sm sm:p-5 lg:order-2 ${SURFACE_SECTION_CLASS}`}>

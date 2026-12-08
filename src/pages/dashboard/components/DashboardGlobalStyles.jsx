@@ -79,6 +79,12 @@ export default function DashboardGlobalStyles() {
         transition: background-color 0.25s ease, color 0.25s ease;
       }
 
+      @container (min-width: 760px) {
+        [data-dashboard-shortcut-grid] {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+      }
+
       .dashboard-theme--light .border-white\/70,
       .dashboard-theme--light .border-white\/80,
       .dashboard-theme--light .border-slate-100,

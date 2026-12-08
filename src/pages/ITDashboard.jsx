@@ -1,5 +1,6 @@
 ﻿import React, { useState, useEffect, useRef } from "react";
 import { supabase } from "../lib/supabaseClient";
+import { useCallback } from "react";
 import { fetchProfilesWithCompatibility } from "../lib/profileSchemaCompat";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -105,12 +106,14 @@ import ITDashboardPageRenderer from "./it-dashboard/pages/ITDashboardPageRendere
 import { DASHBOARD_PAGE_IDS, TAB_TO_PAGE } from "./it-dashboard/constants/dashboardPages";
 import { getITDashboardTheme } from "./it-dashboard/theme/itDashboardTheme";
 import CentralChatDock from "../components/CentralChatDock";
+import TicketFilterModal from "./it-dashboard/components/TicketFilterModal";
 import {
   loadNotebookRequestQueue,
   isNotebookPermissionDenied,
   isNotebookSchemaError,
   NOTEBOOK_LOG_STATUS,
 } from "../services/notebookBorrowService";
+import { disablePushNotifications } from "../services/pushNotificationService";
 
 // Utilities
 import {
@@ -224,6 +227,7 @@ const STOCK_PAGE_TO_SECTION = {
 };
 
 const DASHBOARD_DEEP_LINK_PAGE_IDS = [
+  DASHBOARD_PAGE_IDS.ANNOUNCEMENTS,
   DASHBOARD_PAGE_IDS.ASSET_MANAGEMENT,
   DASHBOARD_PAGE_IDS.GATEPASS_DAILY_REPORT,
   DASHBOARD_PAGE_IDS.GATEPASS_REGISTRY,
@@ -252,6 +256,7 @@ const ITDashboard = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
   const [showDateFilter, setShowDateFilter] = useState(false);
+  const handleCloseTicketFilters = useCallback(() => setShowDateFilter(false), []);
   const [sortBy, setSortBy] = useState("latest");
   const [quickFilter, setQuickFilter] = useState("ALL");
   const [filterState, setFilterState] = useState({
@@ -279,6 +284,21 @@ const ITDashboard = () => {
   const [isCloseJobSubmitting, setIsCloseJobSubmitting] = useState(false);
   const [chatOpenSignal, setChatOpenSignal] = useState(0);
   const [chatOpenTarget, setChatOpenTarget] = useState("support");
+
+  useEffect(() => {
+    if (loading || (!tickets.length && !serviceRequests.length)) return;
+    const ticketId = new URLSearchParams(location.search).get("pushTicketId");
+    if (!ticketId) return;
+    const targetTicket = [...tickets, ...serviceRequests].find(
+      (ticket) => String(ticket?.id || "") === String(ticketId),
+    );
+    if (!targetTicket) return;
+
+    setDetailTicket(targetTicket);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("pushTicketId");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [loading, location.search, serviceRequests, tickets]);
 
   // Export/report related state
 
@@ -911,6 +931,7 @@ const ITDashboard = () => {
 
     if (confirm) {
       try {
+        await disablePushNotifications().catch(() => undefined);
         await supabase.auth.signOut();
         navigate("/login");
       } catch (error) {
@@ -1798,6 +1819,7 @@ const ITDashboard = () => {
         }`}
     >
       <ITDashboardSidebar
+        currentUserRole={currentUser?.role}
         sidebarOpen={sidebarOpen}
         setSidebarOpen={setSidebarOpen}
         sidebarCollapsed={sidebarCollapsed}
@@ -1857,6 +1879,12 @@ const ITDashboard = () => {
             searchQuery={searchQuery}
             onSearchQueryChange={setSearchQuery}
             activeFilterCount={activeFilterCount}
+            ticketFilters={filterState}
+            onTicketFilterChange={(key, value) => setFilterState((previous) => ({ ...previous, [key]: value }))}
+            onClearAdvancedFilters={() => {
+              setFilterState({ status: "ALL", priority: "ALL", department: "ALL", assigned: "ALL" });
+              setDateRange({ start: "", end: "" });
+            }}
             onOpenDateFilter={() => setShowDateFilter(true)}
             onResetTicketFilters={() => {
               setSearchQuery("");
@@ -1954,130 +1982,19 @@ const ITDashboard = () => {
         />
 
         {showDateFilter && (
-          <div className="fixed inset-0 z-[70]">
-            <div className={`absolute inset-0 ${theme === "dark" ? "bg-slate-950" : "bg-black/40"}`} onClick={() => setShowDateFilter(false)} />
-            <div className={`absolute right-0 top-0 h-full w-full overflow-y-auto border-l p-4 sm:w-[420px] ${theme === "dark" ? "border-slate-700 bg-[#111827]" : "border-slate-200 bg-white"}`}>
-              <div className="mb-4 flex items-center justify-between">
-                <div>
-                  <h3 className={`text-base font-semibold ${theme === "dark" ? "text-slate-100" : "text-slate-900"}`}>ตัวกรองข้อมูล</h3>
-                  <p className={`text-sm ${theme === "dark" ? "text-slate-300" : "text-slate-600"}`}>ปรับเงื่อนไขการค้นหาและรายการที่แสดง</p>
-                </div>
-                <button
-                  onClick={() => setShowDateFilter(false)}
-                  className={`rounded-lg p-2 ${theme === "dark" ? "text-slate-400 hover:bg-slate-800" : "text-slate-500 hover:bg-slate-100"}`}
-                  aria-label="ปิดตัวกรอง"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <label className={`mb-1 block text-sm ${theme === "dark" ? "text-slate-300" : "text-slate-600"}`}>สถานะ</label>
-                  <select
-                    value={filterState.status}
-                    onChange={(event) => setFilterState((prev) => ({ ...prev, status: event.target.value }))}
-                    className={`w-full rounded-lg border px-3 py-2.5 text-sm ${uiTheme.searchInputMobile}`}
-                  >
-                    <option value="ALL">ทั้งหมด</option>
-                    <option value="NEW">ใหม่</option>
-                    <option value="IN_PROGRESS">กำลังดำเนินการ</option>
-                    <option value="CLOSED">ปิดงานแล้ว</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className={`mb-1 block text-sm ${theme === "dark" ? "text-slate-300" : "text-slate-600"}`}>ความสำคัญ</label>
-                  <select
-                    value={filterState.priority}
-                    onChange={(event) => setFilterState((prev) => ({ ...prev, priority: event.target.value }))}
-                    className={`w-full rounded-lg border px-3 py-2.5 text-sm ${uiTheme.searchInputMobile}`}
-                  >
-                    <option value="ALL">ทั้งหมด</option>
-                    <option value="urgent">ด่วน</option>
-                    <option value="normal">ปกติ</option>
-                    <option value="low">ต่ำ</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className={`mb-1 block text-sm ${theme === "dark" ? "text-slate-300" : "text-slate-600"}`}>แผนก</label>
-                  <select
-                    value={filterState.department}
-                    onChange={(event) => setFilterState((prev) => ({ ...prev, department: event.target.value }))}
-                    className={`w-full rounded-lg border px-3 py-2.5 text-sm ${uiTheme.searchInputMobile}`}
-                  >
-                    <option value="ALL">ทั้งหมด</option>
-                    {departmentOptions.map((dept) => (
-                      <option key={dept} value={dept}>
-                        {dept}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className={`mb-1 block text-sm ${theme === "dark" ? "text-slate-300" : "text-slate-600"}`}>ผู้รับผิดชอบ</label>
-                  <select
-                    value={filterState.assigned}
-                    onChange={(event) => setFilterState((prev) => ({ ...prev, assigned: event.target.value }))}
-                    className={`w-full rounded-lg border px-3 py-2.5 text-sm ${uiTheme.searchInputMobile}`}
-                  >
-                    <option value="ALL">ทั้งหมด</option>
-                    {assigneeOptions.map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <div>
-                    <label className={`mb-1 block text-sm ${theme === "dark" ? "text-slate-300" : "text-slate-600"}`}>วันที่เริ่มต้น</label>
-                    <input
-                      type="date"
-                      value={dateRange.start || ""}
-                      onChange={(event) => setDateRange((prev) => ({ ...prev, start: event.target.value }))}
-                      className={`w-full rounded-lg border px-3 py-2.5 text-sm ${uiTheme.searchInputMobile}`}
-                    />
-                  </div>
-                  <div>
-                    <label className={`mb-1 block text-sm ${theme === "dark" ? "text-slate-300" : "text-slate-600"}`}>วันที่สิ้นสุด</label>
-                    <input
-                      type="date"
-                      value={dateRange.end || ""}
-                      onChange={(event) => setDateRange((prev) => ({ ...prev, end: event.target.value }))}
-                      className={`w-full rounded-lg border px-3 py-2.5 text-sm ${uiTheme.searchInputMobile}`}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <button
-                  onClick={() => {
-                    setFilterState({
-                      status: "ALL",
-                      priority: "ALL",
-                      department: "ALL",
-                      assigned: "ALL",
-                    });
-                    setDateRange({ start: "", end: "" });
-                  }}
-                  className={`rounded-lg border px-3 py-2.5 text-sm font-semibold ${uiTheme.clearFilterButton}`}
-                >
-                  รีเซ็ต
-                </button>
-                <button
-                  onClick={() => setShowDateFilter(false)}
-                  className="rounded-lg bg-[#2b59b0] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[#244a95]"
-                >
-                  ใช้ตัวกรอง
-                </button>
-              </div>
-            </div>
-          </div>
+          <TicketFilterModal
+            theme={theme}
+            filters={filterState}
+            dateRange={dateRange}
+            departments={departmentOptions}
+            assignees={assigneeOptions}
+            onClose={handleCloseTicketFilters}
+            onApply={(nextFilters, nextDates) => {
+              setFilterState(nextFilters);
+              setDateRange(nextDates);
+              setShowDateFilter(false);
+            }}
+          />
         )}
 
         <ITDashboardGlobalStyles theme={theme} />

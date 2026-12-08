@@ -6,6 +6,7 @@ import { supabase } from "../../lib/supabaseClient";
 import { useScopedI18n } from "../../i18n/useScopedI18n";
 import LanguageSwitcher from "../LanguageSwitcher.jsx";
 import { useReportsLayout } from "./ReportsLayoutContext";
+import { disablePushNotifications } from "../../services/pushNotificationService";
 
 const COPY = {
   th: {
@@ -177,6 +178,7 @@ export default function ReportsTopbar({
   const handleLogout = async () => {
     try {
       setIsLoggingOut(true);
+      await disablePushNotifications().catch(() => undefined);
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
       toast.success(tt("signedOut"));

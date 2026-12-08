@@ -19,6 +19,7 @@ import GatepassManagementPage from "./GatepassManagementPage";
 import GatepassRegistryPage from "./GatepassRegistryPage";
 import GatepassReportPage from "../../reports/GatepassReportPage";
 import SettingsPage from "./SettingsPage";
+import AnnouncementsPage from "./AnnouncementsPage";
 
 const ITDashboardPageRenderer = ({ currentPage, ...workspaceProps }) => {
   const renderStockPage = (stockManagementSection) => (
@@ -82,6 +83,8 @@ const ITDashboardPageRenderer = ({ currentPage, ...workspaceProps }) => {
           onCurrentUserUpdate={workspaceProps.onCurrentUserUpdate}
         />
       );
+    case DASHBOARD_PAGE_IDS.ANNOUNCEMENTS:
+      return <AnnouncementsPage theme={workspaceProps.theme} />;
     default:
       return <DashboardPage {...workspaceProps} />;
   }
